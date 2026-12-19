@@ -772,6 +772,23 @@ ok('模式与配色只接受字符串，异常存档不影响开局',await page.
   &&!MODES_OK({toString:null})&&!isAccent({toString:null})
 ));
 
+/* 31. 打开确认框的同一次长按不能顺带确认清除 */
+await page.evaluate(()=>{setMode('pvp');newGame(true);placeAt(7,7,BLACK);});
+await page.click('#btnMenu');
+await page.focus('.menu-item[data-act="clear"]');
+await page.keyboard.down('Enter');
+await page.waitForFunction(()=>dialog.contains(document.activeElement));
+await page.keyboard.down('Enter');
+await page.keyboard.up('Enter');
+ok('长按回车打开清除确认框不丢失棋局',await page.evaluate(()=>
+  dialogOpenFlag&&history.length===1&&LS.get('session')?.moves.length===1
+));
+if(await page.isVisible('[data-cmd="clear"]')){
+  await page.focus('[data-cmd="clear"]');
+  await page.keyboard.press('Enter');
+  ok('单独确认仍可清除棋局',await page.evaluate(()=>!dialogOpenFlag&&!history.length&&LS.get('session')===null));
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail?1:0);
