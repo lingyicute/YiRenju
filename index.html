@@ -840,8 +840,7 @@ function winPointsBoth(p){
 }
 /* p 方当前的一步取胜点（黑棋只含合法恰好五连；至多两个已足够）。
    单侧扫描版：与 winPointsBoth(p).mine 逐点一致（同为行序最先的至多两个），但只问一侧时
-   不必替对面也算一遍——negamax 的强制应着判定、VCT 的 vctA/vctD 每个结点都要单侧问一次，
-   分开算等于把整轮形态计算做两遍。 */
+   不必替对面也算一遍——需要双方胜点的搜索结点统一走 winPointsBoth。 */
 /* 根节点传入防守方时，只统计能合法挡住的点；搜索内部仍须看到全部威胁（至多两个）。 */
 function winPointsOne(p,defender){
   const out=[],off=p===BLACK?0:WN,w0=WC[0],w1=WC[1],w2=WC[2],w3=WC[3];
@@ -1149,8 +1148,8 @@ function defenseOptions(att,lm,dfn,ctr){
 function vctD(att,d,ctr,lm){
   if(vctTimeUp())return false;
   const dfn=3-att;
-  if(winPointsAll(dfn).length)return false;      /* 防守方直接成五 */
-  const w=winPointsAll(att);
+  const {mine,opp:w}=winPointsBoth(dfn);
+  if(mine.length)return false;                   /* 防守方直接成五 */
   if(w.length>=2)return true;                    /* 双成五点，防守方挡不住 */
   if(w.length===1){                              /* 单成五点：被迫挡 */
     const b=w[0];
@@ -1172,8 +1171,8 @@ function vctD(att,d,ctr,lm){
 /* 攻方走棋（轮到 att）：返回攻方能否在 d 手内通过连续威胁取胜 */
 function vctA(att,d,ctr,lm){
   if(vctTimeUp())return false;
-  if(winPointsAll(att).length)return true;
-  const dfn=3-att,ow=winPointsAll(dfn);
+  const {mine,opp:ow}=winPointsBoth(att);
+  if(mine.length)return true;
   if(ow.length>=2)return false;
   if(ow.length===1){                             /* 防守方有成五点：被迫挡 */
     const b=ow[0];

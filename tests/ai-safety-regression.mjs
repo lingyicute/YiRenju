@@ -90,6 +90,21 @@ test('all levels block a third threat when both earlier blocks are forbidden',()
   assert.deepEqual(r.first,['overline','overline']);
   for(const move of r.moves)assert.deepEqual(move,[14,4]);
 });
+test('VCT resolves both win sets in one scan, prioritizing the side to move',()=>{
+  const r=run(`
+  vctDeadline=Infinity;
+  let scans=0;const original=winPointsBoth;
+  winPointsBoth=p=>{scans++;return original(p);};
+  for(let x=4;x<8;x++)pushStone(x,5,WHITE);
+  const probe=()=>[vctA(BLACK,0,0,null),vctD(BLACK,0,0,null)];
+  const white=probe();
+  for(let x=4;x<8;x++)pushStone(x,9,BLACK);
+  const both=probe();
+  for(let x=4;x<8;x++)pushStone(x,5,EMPTY);
+  const black=probe();
+  return {white,both,black,scans};`);
+  assert.deepEqual(r,{white:[false,false],both:[true,false],black:[true,true],scans:6});
+});
 test('depth-zero negamax reuses its win scan in qNode',()=>{
   const r=run(`
   pushStone(7,7,WHITE);searchDeadline=Infinity;
