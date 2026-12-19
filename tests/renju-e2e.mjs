@@ -740,6 +740,27 @@ ok('长按空格或回车触发的重复按键不会落子',await page.evaluate(
   return empty;
 }));
 
+/* 29. 触摸抬起时再次确认位移与局面 */
+ok('滑动和跨局面的触摸不落子，轻点仍落子',await page.evaluate(()=>{
+  setMode('pvp');newGame(true);
+  const rect=canvas.getBoundingClientRect(),g=geom();
+  const touch=(type,x)=>canvas.dispatchEvent(new PointerEvent('pointer'+type,{
+    pointerType:'touch',pointerId:2,isPrimary:true,
+    clientX:rect.left+g.m+x*g.g,clientY:rect.top+g.m+7*g.g
+  }));
+  touch('down',5);touch('up',7); /* 无中间 move 事件 */
+  if(history.length)return false;
+  touch('down',6);newGame(true);touch('up',6);
+  if(history.length)return false;
+  touch('down',6);placeAt(7,7,turn);touch('up',6);
+  if(history.length!==1)return false;
+  touch('down',6);undo();touch('up',6);
+  if(history.length)return false;
+  touch('down',7);touch('up',7);
+  return history.length===1&&board[7][7]===BLACK;
+}));
+await page.evaluate(()=>newGame(true));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail?1:0);

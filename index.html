@@ -1941,6 +1941,7 @@ function updateSoundUI(){
 
 /* ================= 对局流程 ================= */
 function newGame(silent){
+  touchTap=null;
   clearBoard();
   /* 重开时旧搜索仍占着 Worker（专家档最长 3 秒），新一局的第一手会排在它后面白等；直接换一个新 Worker */
   if(aiThinking&&aiWorker){dropWorker();initAiWorker();}
@@ -1955,6 +1956,7 @@ function newGame(silent){
   }
 }
 function placeAt(x,y,p){
+  touchTap=null;
   setCell(x,y,p);
   history.push({x,y,p,at:performance.now()});
   playStoneSound(p===WHITE);
@@ -2093,6 +2095,7 @@ function canUndo(){
 }
 function undo(){
   if(!canUndo())return;
+  touchTap=null;
   if(over&&mode!=='pvp'&&recorded){
     syncRecords();
     const r=recOf(mode.slice(3));
@@ -2376,6 +2379,10 @@ function tryPlaceFromEvent(e){
    按下后移动超过阈值即判定为滑动翻页，取消落子且页面正常滚动 */
 let touchTap=null; /* {x0,y0,id} */
 const TAP_SLOP2=12*12; /* 允许 12px 以内的点击抖动 */
+function tapMoved(e){
+  const dx=e.clientX-touchTap.x0,dy=e.clientY-touchTap.y0;
+  return dx*dx+dy*dy>TAP_SLOP2;
+}
 canvas.addEventListener('pointerdown',e=>{
   if(e.pointerType==='touch'){
     /* 只有主指针（第一根手指）可能是点击；其余手指按下一律视为手势（如双指缩放），取消待定点击。
@@ -2391,10 +2398,7 @@ canvas.addEventListener('pointerdown',e=>{
 });
 canvas.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'){
-    if(touchTap&&e.pointerId===touchTap.id){
-      const dx=e.clientX-touchTap.x0,dy=e.clientY-touchTap.y0;
-      if(dx*dx+dy*dy>TAP_SLOP2)touchTap=null; /* 判定为滑动 */
-    }
+    if(touchTap&&e.pointerId===touchTap.id&&tapMoved(e))touchTap=null;
     return;
   }
   const c=eventCell(e);
@@ -2405,7 +2409,9 @@ canvas.addEventListener('pointermove',e=>{
 canvas.addEventListener('pointerup',e=>{
   if(e.pointerType!=='touch')return;
   if(touchTap&&e.pointerId===touchTap.id){
+    const moved=tapMoved(e); /* 最后一段位移不一定收到 pointermove */
     touchTap=null;
+    if(moved)return;
     canvas.focus({preventScroll:true});
     tryPlaceFromEvent(e);
   }
