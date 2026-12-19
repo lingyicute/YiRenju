@@ -444,7 +444,7 @@ function candTouch(x,y,d){
      · 补一子成五（经过该点的连子恰五/≥五）⇒ 该方向 ±4 内必须已有 4 个同色子 ⇒ 先查 WC≥4；
      · winCount≥3 是该方向可能存在「四」的必要条件（与原 fourMoves 下界筛同源）。
    不变量（重要）：读表时 WC 必须与盘面一致。凡是「落一颗临时子后还要在别的点查表」
-   的地方（blackLegality / isFreeThreeDir / fourMoves 的试落），一律走 wcTemp/wcUntemp
+   的地方（blackLegality / isFreeThreeDir / threeMovesVCT 的试落），一律走 wcTemp/wcUntemp
    （只同步 WC，必须成对）；只有「内部查表点恒为本格（winCount 不计中心格）」的纯估价/
    形态枚举（evalPoint / winPointsBoth / winPointsOne / fivePoint /
    blackWinPoint）才用裸写格，连 WC 也不必更新。 */
@@ -866,19 +866,15 @@ function fourMoves(p,cap){
     if(!potD)continue;
     const c=CELL[i],x=c[0],y=c[1];
     if(board[x][y]!==EMPTY)continue;
-    if(p===BLACK){
-      wcTemp(x,y,BLACK);
-      const t=blackMoveType(x,y);
-      if(t!=='ok'){wcUntemp(x,y,BLACK);continue;} /* 禁手与直接胜着（已由取胜点覆盖）跳过 */
-    }else board[x][y]=p;
+    /* ptsToFiveThrough 把中心算作己子，只读两侧。先筛出确实能冲四的点，
+       再由 blackLegality 试落并同步 WC，排除禁手和直接胜着。 */
     let dirs=0,open=false;
     for(let d=0;d<4;d++){
       if(!(potD&(1<<d)))continue;
       const n=ptsToFiveThrough(x,y,DIRS[d][0],DIRS[d][1],p);
       if(n>=1){dirs++;if(n>=2)open=true;}
     }
-    if(p===BLACK)wcUntemp(x,y,BLACK);else board[x][y]=EMPTY;
-    if(dirs>=1)out.push({x,y,k:(dirs>1?2:0)+(open?1:0)});
+    if(dirs&&(p!==BLACK||blackLegality(x,y)==='ok'))out.push({x,y,k:(dirs>1?2:0)+(open?1:0)});
   }
   out.sort((a,b)=>b.k-a.k||((a.x*16+a.y)-(b.x*16+b.y))); /* 同分按点位定序，保证可复现 */
   return out.slice(0,cap||4);
