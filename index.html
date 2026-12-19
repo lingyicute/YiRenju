@@ -1078,15 +1078,16 @@ function openThreeDir(x,y,dx,dy,p){
 }
 /* p 的活三着点：落子后某条线能一手形成开四（黑棋需经禁手检测） */
 function threeMovesVCT(p,cap){
-  const out=[];
-  for(const c of candidates(2)){
-    const x=c[0],y=c[1];
-    if(board[x][y]!==EMPTY)continue;
+  const out=[],off=p===BLACK?0:WN;
+  /* 空盘天元不可能成三。直接按候选表行序筛方向，免建临时候选数组。 */
+  for(let k=0;k<WN;k++){
+    if(CAND2[k]<=0)continue;
+    const wi=off+k;
     let potD=0;
-    for(let i=0;i<4;i++){
-      if(winCount(x,y,DIRS[i][0],DIRS[i][1],p)>=2)potD|=1<<i;
-    }
+    for(let i=0;i<4;i++)if(WC[i][wi]>=2)potD|=1<<i;
     if(!potD)continue;
+    const x=CELL[k][0],y=CELL[k][1];
+    if(board[x][y]!==EMPTY)continue;
     if(p===BLACK){
       wcTemp(x,y,BLACK);
       const t=blackMoveType(x,y);
