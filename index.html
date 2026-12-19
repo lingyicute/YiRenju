@@ -823,7 +823,8 @@ function winPointsBoth(p){
    单侧扫描版：与 winPointsBoth(p).mine 逐点一致（同为行序最先的至多两个），但只问一侧时
    不必替对面也算一遍——negamax 的强制应着判定、VCT 的 vctA/vctD 每个结点都要单侧问一次，
    分开算等于把整轮形态计算做两遍。 */
-function winPointsOne(p){
+/* 根节点传入防守方时，只统计能合法挡住的点；搜索内部仍须看到全部威胁（至多两个）。 */
+function winPointsOne(p,defender){
   const out=[],off=p===BLACK?0:WN,w0=WC[0],w1=WC[1],w2=WC[2],w3=WC[3];
   for(let i=0;i<WN;i++){
     if(CAND1[i]<=0)continue;
@@ -834,7 +835,7 @@ function winPointsOne(p){
     board[x][y]=p;
     const hit=p===BLACK?blackWinAt(x,y):isWinRun(x,y,p);
     board[x][y]=EMPTY;
-    if(hit){out.push({x,y});if(out.length>=2)break;}
+    if(hit&&(!defender||isLegalMoveAt(defender,x,y))){out.push({x,y});if(out.length>=2)break;}
   }
   return out;
 }
@@ -1352,11 +1353,8 @@ function aiChooseRaw(p){
   const wp=p===WHITE?fivePoint(WHITE):blackWinPoint();
   if(wp)return wp;
   /* 全难度：对方已有成五点时必挡；活四/双杀堵不住也任堵其一合法点，避免搜索同分随机乱走 */
-  const opWins=winPointsAll(op);
-  if(opWins.length){
-    const b=opWins.filter(w=>isLegalMoveAt(p,w.x,w.y));
-    if(b.length)return b.length===1?b[0]:b[(Math.random()*b.length)|0];
-  }
+  const blocks=winPointsOne(op,p);
+  if(blocks.length)return blocks.length===1?blocks[0]:blocks[(Math.random()*blocks.length)|0];
   /* 困难及专家：VCT 给出攻击/防守提示，统一交给主搜索验证，而非直接认定必胜。 */
   if(VCT_ENABLED&&(mode==='ai-hard'||mode==='ai-expert')){
     const vcfg=AI_CFG[mode];

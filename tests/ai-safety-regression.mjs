@@ -76,6 +76,20 @@ test('winPointsBoth saturates each side at two, like winPointsOne',()=>{
   return {both:winPointsBoth(BLACK).mine,one:winPointsOne(BLACK)};`);
   assert.deepEqual(r.both,r.one);
 });
+test('all levels block a third threat when both earlier blocks are forbidden',()=>{
+  const r=run(`
+  for(const x of [2,7])for(const y of [3,4,5,7,8])pushStone(x,y,BLACK);
+  for(let i=0;i<4;i++){pushStone(i+3,6,WHITE);pushStone(14,i,WHITE);}
+  pushStone(11,11,WHITE);pushStone(12,11,WHITE);
+  const first=winPointsOne(WHITE).map(m=>blackLegality(m.x,m.y));
+  Math.random=()=>0.99;
+  const moves=['ai-easy','ai-medium','ai-hard','ai-expert'].map(md=>{
+    mode=md;const {x,y}=aiChoose(BLACK);return [x,y];
+  });
+  return {first,moves};`);
+  assert.deepEqual(r.first,['overline','overline']);
+  for(const move of r.moves)assert.deepEqual(move,[14,4]);
+});
 test('depth-zero negamax reuses its win scan in qNode',()=>{
   const r=run(`
   pushStone(7,7,WHITE);searchDeadline=Infinity;
