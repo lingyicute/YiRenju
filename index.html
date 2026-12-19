@@ -2442,9 +2442,11 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ================= 键盘 ================= */
 document.addEventListener('keydown',e=>{
+  /* 按钮原生回车激活会随 keydown 连发，既可能连续悔棋，也可能确认刚打开的弹窗。 */
+  if(e.key==='Enter'&&e.repeat&&(dialogOpenFlag||document.activeElement?.closest('button'))){
+    e.preventDefault();return;
+  }
   if(dialogOpenFlag){
-    /* 长按回车打开弹窗后，连发事件不能继续激活刚获得焦点的确认按钮。 */
-    if(e.key==='Enter'&&e.repeat){e.preventDefault();return;}
     if(e.key==='Escape'){closeDialog();return;}
     /* aria-modal=true 就该把焦点留在对话框内：Tab / Shift+Tab 在弹窗内循环 */
     if(e.key==='Tab'){

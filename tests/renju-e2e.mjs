@@ -795,6 +795,19 @@ if(await page.isVisible('[data-cmd="clear"]')){
   ok('单独确认仍可清除棋局',await page.evaluate(()=>!dialogOpenFlag&&!history.length&&LS.get('session')===null));
 }
 
+/* 32. 按钮的原生回车激活也会连发，不能一次悔掉多手 */
+await page.evaluate(()=>{
+  setMode('pvp');newGame(true);
+  for(let x=6;x<=8;x++)placeAt(x,7,turn);
+});
+await page.focus('#btnUndo');
+await page.keyboard.down('Enter');
+await page.keyboard.down('Enter');
+await page.keyboard.up('Enter');
+ok('长按悔棋按钮只撤一手',await page.evaluate(()=>history.length===2&&LS.get('session')?.moves.length===2));
+await page.keyboard.press('Enter');
+ok('松开回车后可再次悔棋',await page.evaluate(()=>history.length===1));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail?1:0);
