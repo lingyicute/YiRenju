@@ -427,7 +427,7 @@ const inB=(x,y)=>x>=0&&x<N&&y>=0&&y<N;
    CAND1/CAND2 记录每点周围（切比雪夫距离 1、2）的棋子数，候选点生成因此退化为一次
    225 格扫描，不必在每个搜索结点上重建 Set（原版每手要重建上万次）。
    搜索结点的落子/撤子必须走 pushStone()，同步候选计数与 Zobrist 哈希；
-   只为算分而临时写格的函数（evalPoint / ptsToFiveThrough / blackLegality / winPointsBoth /
+   只为算分而临时写格的函数（evalPoint / blackLegality / winPointsBoth /
    fourMoves）不改计数表——它们都不会在写格期间调用 candidates()。 */
 const CAND1=new Int16Array(N*N),CAND2=new Int16Array(N*N);
 const OFF1=[],OFF2=[];
@@ -446,7 +446,7 @@ function candTouch(x,y,d){
    不变量（重要）：读表时 WC 必须与盘面一致。凡是「落一颗临时子后还要在别的点查表」
    的地方（blackLegality / isFreeThreeDir / fourMoves 的试落），一律走 wcTemp/wcUntemp
    （只同步 WC，必须成对）；只有「内部查表点恒为本格（winCount 不计中心格）」的纯估价/
-   形态枚举（evalPoint / ptsToFiveThrough / winPointsBoth / winPointsOne / fivePoint /
+   形态枚举（evalPoint / winPointsBoth / winPointsOne / fivePoint /
    blackWinPoint）才用裸写格，连 WC 也不必更新。 */
 const WN=N*N;
 const WC=[new Int16Array(2*WN),new Int16Array(2*WN),new Int16Array(2*WN),new Int16Array(2*WN)];
@@ -658,16 +658,19 @@ function winCellsAt(x,y,p){
 function ptsToFiveThrough(x,y,dx,dy,p){
   let cnt=0;
   const lr=lrInfo(x,y,dx,dy,p);
-  const L=lr[0],R=lr[1];        /* LR 是复用数组：循环内的嵌套调用会改写它 */
-  for(let s=0;s<2;s++){
-    const o=s?-(L+1):(R+1);
-    if(o<-4||o>4)continue;
-    const nx=x+dx*o,ny=y+dy*o;
+  const L=lr[0],R=lr[1];
+  /* 中心连段加补点共 L+R+2 子，只需再看缺口外侧，数到六即可区分长连。 */
+  const base=L+R+2;
+  if(p===BLACK&&base>5)return 0;
+  for(let s=1;s>=-1;s-=2){
+    const gap=(s>0?R:L)+1;
+    if(gap>4)continue;
+    const sx=dx*s,sy=dy*s;
+    let nx=x+sx*gap,ny=y+sy*gap;
     if(!inB(nx,ny)||board[nx][ny]!==EMPTY)continue;
-    board[nx][ny]=p;
-    const r=runInfo(x,y,dx,dy,p)[0];
-    board[nx][ny]=EMPTY;
-    if(p===BLACK?r===5:r>=5)cnt++;
+    let n=base;
+    while(n<=5&&inB(nx+=sx,ny+=sy)&&board[nx][ny]===p)n++;
+    if(p===BLACK?n===5:n>=5)cnt++;
   }
   return cnt;
 }
