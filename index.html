@@ -727,29 +727,25 @@ function canFive(x,y,p){
    返回 'win'（合法五连）/ 'overline'（长连）/ '44'（四四）/ '33'（三三）/ 'ok' */
 function blackMoveType(x,y,depth){
   depth=depth|0;
-  let overline=false,five=false,p4=0,p3=0,sameLine44=false;
-  const pot=[0,0,0,0];
+  let overline=false,p3=0,sameLine44=false;
+  /* WC 与 DIRS 同序，黑子偏移为 0。恰五、长连和同线双四都至少需要另四颗黑子。 */
+  const k=x*N+y;
   for(let i=0;i<4;i++){
-    const dx=DIRS[i][0],dy=DIRS[i][1];
-    const r=runInfo(x,y,dx,dy,BLACK)[0];
-    if(r>=6)overline=true;
-    else if(r===5)five=true;
-    const w=winCount(x,y,dx,dy,BLACK);
-    pot[i]=w;
-    if(w>=4)sameLine44=true; /* 同线双四的两组四子并集至少五子 */
-    if(w>=3)p4++;
+    const w=WC[i][k];
     if(w>=2)p3++;
+    if(w<4)continue;
+    sameLine44=true;
+    const r=runInfo(x,y,DIRS[i][0],DIRS[i][1],BLACK)[0];
+    if(r===5)return 'win'; /* RIF：五连优先于一切禁手（含长连） */
+    if(r>=6)overline=true;
   }
-  if(five)return 'win';        /* RIF：五连优先于一切禁手（含长连） */
   if(overline)return 'overline';
-  /* 本文件最大的热点：原版对每个候选点都要做全窗枚举（占单手可用时长的近一半），
-     而绝大多数点根本没有可能在两个方向上同时成四或成三。 */
-  if(p4<2&&p3<2&&!sameLine44)return 'ok';
+  if(p3<2&&!sameLine44)return 'ok';
   let fours=0,threes=0;
   let fourDirs=0;
   /* 先查全部四，再查三；不仅避免漏掉同线四四，也免去已是四四时的递归。 */
   for(let i=0;i<4;i++){
-    if(pot[i]<3)continue;
+    if(WC[i][k]<3)continue;
     const n=fourCountDir(x,y,DIRS[i][0],DIRS[i][1]);
     if(n)fourDirs|=1<<i;
     fours+=n;
@@ -757,7 +753,7 @@ function blackMoveType(x,y,depth){
   }
   if(p3<2)return 'ok';
   for(let i=0;i<4;i++){
-    if(!(fourDirs&(1<<i))&&pot[i]>=2&&isFreeThreeDir(x,y,DIRS[i][0],DIRS[i][1],depth)){
+    if(!(fourDirs&(1<<i))&&WC[i][k]>=2&&isFreeThreeDir(x,y,DIRS[i][0],DIRS[i][1],depth)){
       if(++threes>=2)return '33';
     }
   }
