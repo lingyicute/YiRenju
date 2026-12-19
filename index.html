@@ -1060,18 +1060,16 @@ function vctTimeUp(){
 /* (x,y) 已落 p 子：是否能合法延伸为包含本子与延伸子的直四，且不同时成五。 */
 function openThreeDir(x,y,dx,dy,p){
   if(p===BLACK)return isFreeThreeDir(x,y,dx,dy,0);
-  /* 真正的三只能补相邻连段的两端之一；补远处不能把本子并入新的直四。
-     白方无禁手递归，纯形态试落无需维护 CAND/WC/哈希。 */
+  /* 白棋直四只需两端为空。中心连段两侧必须都空，否则无论补哪端都被堵。 */
   const lr=lrInfo(x,y,dx,dy,p),L=lr[0],R=lr[1];
-  for(const o of [-(L+1),R+1]){
-    if(Math.abs(o)>4)continue;
-    const nx=x+dx*o,ny=y+dy*o;
-    if(!inB(nx,ny)||board[nx][ny]!==EMPTY)continue;
-    board[nx][ny]=p;
-    const ok=runInfo(x,y,dx,dy,p)[0]===4
-      &&ptsToFiveThrough(x,y,dx,dy,p)===2&&!isWinRun(nx,ny,p);
-    board[nx][ny]=EMPTY;
-    if(ok)return true;
+  if(L+R>=3)return false;
+  const lx=x-dx*(L+1),ly=y-dy*(L+1),rx=x+dx*(R+1),ry=y+dy*(R+1);
+  if(!inB(lx,ly)||board[lx][ly]!==EMPTY||!inB(rx,ry)||board[rx][ry]!==EMPTY)return false;
+  /* runInfo 和 isWinRun 都把查询点算作己子，直接以补点为中心，不必写盘。 */
+  for(let i=0;i<2;i++){
+    const nx=i?rx:lx,ny=i?ry:ly;
+    const run=runInfo(nx,ny,dx,dy,p);
+    if(run[0]===4&&run[1]===2&&!isWinRun(nx,ny,p))return true;
   }
   return false;
 }
