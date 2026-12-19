@@ -741,7 +741,7 @@ ok('长按空格或回车触发的重复按键不会落子',await page.evaluate(
 }));
 
 /* 29. 触摸抬起时再次确认位移与局面 */
-ok('滑动和跨局面的触摸不落子，轻点仍落子',await page.evaluate(()=>{
+ok('滑动、跨局面和跨棋盘边界的多指触摸不落子，轻点仍落子',await page.evaluate(()=>{
   setMode('pvp');newGame(true);
   const rect=canvas.getBoundingClientRect(),g=geom();
   const touch=(type,x)=>canvas.dispatchEvent(new PointerEvent('pointer'+type,{
@@ -755,6 +755,12 @@ ok('滑动和跨局面的触摸不落子，轻点仍落子',await page.evaluate(
   touch('down',6);placeAt(7,7,turn);touch('up',6);
   if(history.length!==1)return false;
   touch('down',6);undo();touch('up',6);
+  if(history.length)return false;
+  touch('down',7);
+  document.body.dispatchEvent(new PointerEvent('pointerdown',{
+    pointerType:'touch',pointerId:3,isPrimary:false,bubbles:true
+  }));
+  touch('up',7); /* 第二指按在棋盘外，第一指仍在原位 */
   if(history.length)return false;
   touch('down',7);touch('up',7);
   return history.length===1&&board[7][7]===BLACK;
