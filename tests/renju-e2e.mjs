@@ -808,6 +808,13 @@ ok('长按悔棋按钮只撤一手',await page.evaluate(()=>history.length===2&&
 await page.keyboard.press('Enter');
 ok('松开回车后可再次悔棋',await page.evaluate(()=>history.length===1));
 
+/* 33. 横屏高度上限使棋盘恰为 300px，与 canvas 默认宽度相同，但默认高度只有 150px。 */
+await page.setViewportSize({width:700,height:324});
+await page.reload();
+await page.waitForFunction(()=>canvas.style.width==='300px');
+await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ok('首次绘制 300px 棋盘不会裁掉下半盘',await page.evaluate(()=>canvas.width===300&&canvas.height===300));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail?1:0);
