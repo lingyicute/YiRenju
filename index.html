@@ -881,6 +881,14 @@ let qNodes=0;
    每深一层少 10 分。旧式 ±(9000000+qd*10) 恒高于叶结点的 ±9000000，
    视界处的慢胜反而压过速胜、速败反而优于慢败。 */
 function qMate(qd){return 9000000-(VCF_PLY-qd)*10;}
+function hasBlackMove(){
+  for(let x=0;x<N;x++)for(let y=0;y<N;y++){
+    if(board[x][y]!==EMPTY)continue;
+    /* 周围一格无子，无法形成连子，也不可能只补一子就得到直四。 */
+    if(!CAND1[x*N+y]||isLegalMoveAt(BLACK,x,y))return true;
+  }
+  return false;
+}
 function qNode(p,alpha,beta,qd,knownWins){
   qNodes++;
   /* 静默子树也受同一时限约束；不能等到第 1024 个结点才首次检查。 */
@@ -901,6 +909,8 @@ function qNode(p,alpha,beta,qd,knownWins){
     pushStone(b.x,b.y,EMPTY);
     return v;
   }
+  /* 没有强制应着也可能只剩禁手，不能以静态分代替判负。 */
+  if(p===BLACK&&!hasBlackMove())return -qMate(qd);
   const stand=evalDiff(p);
   if(qd<=0||stand>=beta)return stand;
   if(stand>alpha)alpha=stand;

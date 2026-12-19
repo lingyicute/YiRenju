@@ -60,6 +60,21 @@ test('full board without five is draw at main and quiescence horizons',()=>{
  // Filling the board must not hide a win on the last move.
  for(let y=0;y<5;y++)b[0][y]=2;api.load(b);assert.ok(api.search(1,2,0,4)<-8900000);
 });
+test('Black with only an overline left loses even at the quiet horizon',()=>{
+ const b=blank();for(let x=0;x<15;x++)for(let y=0;y<15;y++)b[x][y]=(x+2*y)%4<2?1:2;
+ // 112 stones each, no five or White threat. Filling (2,0) joins XX.XXX.
+ b[0][2]=b[0][6]=2;b[3][0]=1;b[2][0]=0;
+ check(b,2,0,'overline');
+ const before=api.snap();
+ assert.ok(api.search(1,1)<-8900000);
+ assert.ok(api.search(1,0)<-8900000);
+ assert.ok(api.quiet(1)<-8900000);
+ assert.equal(api.snap(),before);
+ // An extra legal point must still allow play past the forbidden point.
+ b[14][14]=0;api.load(b);
+ assert.equal(api.blackLegality(14,14),'ok');
+ assert.ok(api.quiet(1)>-8900000);
+});
 test('idempotent/recolour/undo operations preserve candidate, WC and hash state',()=>{
  api.load(blank());api.pushStone(7,7,1);api.pushStone(7,7,1);api.pushStone(7,7,2);
  api.pushStone(0,0,0);api.pushStone(7,7,0);const before=api.snap();
