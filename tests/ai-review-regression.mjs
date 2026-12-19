@@ -60,6 +60,20 @@ test('full board without five is draw at main and quiescence horizons',()=>{
  // Filling the board must not hide a win on the last move.
  for(let y=0;y<5;y++)b[0][y]=2;api.load(b);assert.ok(api.search(1,2,0,4)<-8900000);
 });
+test('last legal non-winning move draws even at the quiet horizon',()=>{
+ const b=blank();for(let x=0;x<15;x++)for(let y=0;y<15;y++)b[x][y]=(x+2*y)%4<2?1:2;
+ b[0][0]=0;
+ for(const forced of [false,true]){
+  // Keep 112 stones per side; in the second case White threatens (0,0).
+  if(forced){b[0][2]=b[0][4]=2;b[0][5]=b[0][7]=1;}
+  check(b,0,0,'ok');
+  const before=api.snap();
+  assert.ok(api.search(1,1)===0);
+  assert.equal(api.search(1,0),0);
+  assert.equal(api.quiet(1),0);
+  assert.equal(api.snap(),before);
+ }
+});
 test('Black with only an overline left loses even at the quiet horizon',()=>{
  const b=blank();for(let x=0;x<15;x++)for(let y=0;y<15;y++)b[x][y]=(x+2*y)%4<2?1:2;
  // 112 stones each, no five or White threat. Filling (2,0) joins XX.XXX.

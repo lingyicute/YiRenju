@@ -898,6 +898,8 @@ function qNode(p,alpha,beta,qd,knownWins){
   if(boardStones===N*N)return 0; /* 无胜线的满盘是和棋，不是静态优势 */
   const w=knownWins||winPointsBoth(p);
   if(w.mine.length)return qMate(qd);                 /* 轮到我走且有胜点 */
+  /* 只剩一格且不能取胜：合法落子必和，哪怕正好到达静默上限或必须挡四。 */
+  if(boardStones===WN-1)return p===BLACK&&!hasBlackMove()?-qMate(qd):0;
   if(w.opp.length>1)return -qMate(qd);               /* 对方双杀点，堵不住 */
   if(w.opp.length===1){                              /* 被迫单挡 */
     const b=w.opp[0];
