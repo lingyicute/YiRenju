@@ -691,17 +691,22 @@ function blackExtensionLegal(qx,qy,depth){
 function isFreeThreeDir(x,y,dx,dy,depth){
   const lr=lrInfo(x,y,dx,dy,BLACK);
   const L=lr[0],R=lr[1];        /* LR 是复用数组：循环内的嵌套调用会改写它 */
+  if(L+R>=3)return false;      /* 已有至少四连，延伸后不可能恰为直四 */
   for(let s=0;s<2;s++){
     const o=s?-(L+1):(R+1);
     if(o<-4||o>4)continue;
     const nx=x+dx*o,ny=y+dy*o;
     if(!inB(nx,ny)||board[nx][ny]!==EMPTY)continue;
-    wcTemp(nx,ny,BLACK);         /* 同 blackLegality：嵌套判定会在别处查 WC 表 */
-    const open4=runInfo(x,y,dx,dy,BLACK)[0]===4
-      &&ptsToExactlyFiveThrough(x,y,dx,dy)===2 /* 必须是直四，不是同线双四 */
-      &&blackExtensionLegal(nx,ny,depth);
+    /* 形态检查只读棋盘。只有直四才需要递归，此时再同步延伸子的 WC。 */
+    board[nx][ny]=BLACK;
+    const run=runInfo(x,y,dx,dy,BLACK);
+    const straight=run[0]===4&&run[1]===2&&ptsToExactlyFiveThrough(x,y,dx,dy)===2;
+    board[nx][ny]=EMPTY;
+    if(!straight)continue;
+    wcTemp(nx,ny,BLACK);
+    const legal=blackExtensionLegal(nx,ny,depth);
     wcUntemp(nx,ny,BLACK);
-    if(open4)return true;
+    if(legal)return true;
   }
   return false;
 }
