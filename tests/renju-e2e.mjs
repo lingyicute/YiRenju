@@ -761,6 +761,17 @@ ok('滑动和跨局面的触摸不落子，轻点仍落子',await page.evaluate(
 }));
 await page.evaluate(()=>newGame(true));
 
+/* 30. 存储里的数组不能靠隐式转字符串命中模式或配色键 */
+await page.evaluate(()=>{
+  LS.set('settings',{mode:['pvp'],accent:['blue'],side:'B'});
+  LS.set('session',{mode:['ai-hard'],moves:[{x:7,y:7}],over:false});
+});
+await page.reload();
+ok('模式与配色只接受字符串，异常存档不影响开局',await page.evaluate(()=>
+  mode==='ai-easy'&&settings.accent==='purple'&&history.length===0
+  &&!MODES_OK({toString:null})&&!isAccent({toString:null})
+));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail?1:0);

@@ -408,7 +408,7 @@ const ACCENTS={purple:'#a78bfa',blue:'#82aaff',teal:'#5edfd0',green:'#6fdc8c',ye
    写成转义序列，源码里不出现这些字，内嵌字体子集就不必为它们加字形 */
 const ACCENT_NAME={purple:'\u7d2b\u8272',blue:'\u84dd\u8272',teal:'\u9752\u8272',green:'\u7eff\u8272',yellow:'\u9ec4\u8272',orange:'\u6a59\u8272',pink:'\u7c89\u8272',red:'\u7ea2\u8272'};
 /* 只认自有键：ACCENTS[a] 对 'constructor'、'toString'、'__proto__' 等原型键也为真 */
-const isAccent=a=>Object.prototype.hasOwnProperty.call(ACCENTS,a);
+const isAccent=a=>typeof a==='string'&&Object.prototype.hasOwnProperty.call(ACCENTS,a);
 const MODE_LABEL={'ai-easy':'简单','ai-medium':'中等','ai-hard':'困难','ai-expert':'专家','pvp':'双人'};
 const SUBTITLE={'ai-easy':'人机对战 · 简单','ai-medium':'人机对战 · 中等','ai-hard':'人机对战 · 困难','ai-expert':'人机对战 · 专家','pvp':'双人同屏'};
 const DIFF_KEYS=['easy','medium','hard','expert'];
@@ -1507,7 +1507,7 @@ const rawSettings=LS.get('settings',null);
 const settings=Object.assign({theme:null,accent:'purple',mode:'ai-easy',side:'B',sound:true},isPlainObj(rawSettings)?rawSettings:null);
 if(typeof settings.sound!=='boolean')settings.sound=true;
 mode=MODES_OK(settings.mode)?settings.mode:'ai-easy';
-function MODES_OK(m){return Object.prototype.hasOwnProperty.call(MODE_LABEL,m);}
+function MODES_OK(m){return typeof m==='string'&&Object.prototype.hasOwnProperty.call(MODE_LABEL,m);}
 /* 执子：humanP 为玩家执子，aiP 为 AI 执子（aiP=3-humanP） */
 let humanP=settings.side==='W'?WHITE:BLACK,aiP=3-humanP;
 function DEFREC(){return {easy:{w:0,l:0},medium:{w:0,l:0},hard:{w:0,l:0},expert:{w:0,l:0}};}
