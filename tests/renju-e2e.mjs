@@ -587,6 +587,12 @@ ok('黑方无合法落点时判负终局，弹窗与播报说明原因',await pa
 await page.evaluate(()=>{history.length=0;localStorage.clear();});
 
 /* 21. 离开页面时（关闭、刷新、跳转、进入 bfcache）由 pagehide 存档进行中的对局 */
+ok('pagehide 补存本页未被替换的棋局用时',await page.evaluate(()=>{
+  setMode('pvp');newGame(true);placeAt(7,7,turn);
+  timerLast-=60000;
+  window.dispatchEvent(new Event('pagehide'));
+  return LS.get('session').elapsed>=60;
+}));
 ok('pagehide 时存档进行中的对局',await page.evaluate(()=>{
   setMode('pvp');newGame(true);placeAt(7,7,turn);placeAt(8,8,turn);
   localStorage.removeItem('yirenju.session');
@@ -631,6 +637,18 @@ await page.evaluate(()=>{history.length=0;localStorage.clear();});
     const s=JSON.parse(localStorage.getItem('yirenju.settings'));
     return {live,kept:s.theme==='dark'&&s.accent==='teal'&&s.sound===false};
   });
+  await tabA.evaluate(()=>{setMode('pvp');newGame(true);placeAt(7,7,turn);});
+  await tabB.reload();
+  await tabB.evaluate(()=>placeAt(8,8,turn));
+  ok('旧页隐藏不回滚别页续下的棋局',await tabA.evaluate(()=>{
+    window.dispatchEvent(new Event('pagehide'));
+    return LS.get('session').moves.length===2;
+  }));
+  await tabB.evaluate(()=>newGame(true));
+  ok('旧页隐藏不复活别页清除的棋局',await tabA.evaluate(()=>{
+    window.dispatchEvent(new Event('pagehide'));
+    return LS.get('session')===null;
+  }));
   await ctx.close();
   ok('别的标签页改了主题/配色/音效：本页同步套用，回写不覆盖',r.live&&r.kept,JSON.stringify(r));
 }
