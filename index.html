@@ -885,8 +885,8 @@ function qMate(qd){return 9000000-(VCF_PLY-qd)*10;}
 function hasBlackMove(){
   for(let x=0;x<N;x++)for(let y=0;y<N;y++){
     if(board[x][y]!==EMPTY)continue;
-    /* 周围一格无子，无法形成连子，也不可能只补一子就得到直四。 */
-    if(!CAND1[x*N+y]||isLegalMoveAt(BLACK,x,y))return true;
+    /* 一格内无子仍能形成 X.XXX 型跳四；两格内无子才可排除禁手。 */
+    if(!CAND2[x*N+y]||isLegalMoveAt(BLACK,x,y))return true;
   }
   return false;
 }

@@ -89,6 +89,21 @@ test('Black with only an overline left loses even at the quiet horizon',()=>{
  assert.equal(api.blackLegality(14,14),'ok');
  assert.ok(api.quiet(1)>-8900000);
 });
+test('an isolated corner can still make two broken fours',()=>{
+ const b=blank();for(let x=0;x<15;x++)for(let y=0;y<15;y++)b[x][y]=(x+2*y)%4<2?1:2;
+ // Four empty corners of a 2x2 square, with triples beyond them on both axes.
+ for(let i=0;i<2;i++)for(let j=0;j<=5;j++)b[i][j]=b[j][i]=j<2?0:j<5?1:2;
+ // One overline gap elsewhere; 110 stones each and no winning line.
+ for(let x=7;x<=12;x++)b[x][14]=x===9?0:1;
+ b[6][14]=b[13][14]=2;
+ for(const y of [1,5,9])b[14][y]=2;
+ for(const y of [0,2,6])b[13][y]=2;
+ for(let x=0;x<2;x++)for(let y=0;y<2;y++)check(b,x,y,'44');
+ check(b,9,14,'overline');
+ assert.ok(api.search(1,1)<-8900000);
+ assert.ok(api.search(1,0)<-8900000);
+ assert.ok(api.quiet(1)<-8900000);
+});
 test('idempotent/recolour/undo operations preserve candidate, WC and hash state',()=>{
  api.load(blank());api.pushStone(7,7,1);api.pushStone(7,7,1);api.pushStone(7,7,2);
  api.pushStone(0,0,0);api.pushStone(7,7,0);const before=api.snap();
