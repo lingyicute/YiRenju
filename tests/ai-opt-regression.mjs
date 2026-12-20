@@ -143,7 +143,7 @@ function nThreeMovesVCT(p,cap){
   return out.slice(0,cap);
 }
 return {N,EMPTY,BLACK,WHITE,DIRS,
-  setBoard:(b)=>{board=b;syncCand();},getBoard:()=>board,syncCand,setCell,pushStone,zobristInit,hashFromBoard,
+  setBoard:(b)=>{board=b;syncCand();},getBoard:()=>board,syncCand,clearBoard,setCell,pushStone,zobristInit,hashFromBoard,
   candidates,winCount,winPointsOne,winPointsBoth,winPointsAll,fourMoves,threeMovesVCT,ptsToFiveThrough,
   isFreeThreeDir,openThreeDir,linkedTo,runInfo,evalDiff,evalBoard,evalPoint,orderedMoves,isLegalMoveAt,
   n:{nWinCount,nPtsToFive,nIsFreeThreeDir,nOpenThreeDir,nWinPointsOne,nWinPointsBoth,nFourMoves,nThreeMovesVCT}};`)();
@@ -277,6 +277,16 @@ for(let g=0;g<14;g++){
     const want=api.evalBoard(BLACK)-api.evalBoard(WHITE);
     if(api.evalDiff(BLACK)!==want||api.evalDiff(WHITE)!==-want)bad++;
   };
+  api.setBoard(Array.from({length:N},()=>new Array(N).fill(BLACK)));
+  cmp();
+  api.setCell(0,0,EMPTY);cmp();  /* 末格补到首位后，改色、撤掉它再填回 */
+  api.setCell(N-1,N-1,WHITE);cmp();
+  api.setCell(N-1,N-1,EMPTY);cmp();
+  api.setCell(N-1,N-1,BLACK);cmp();
+  api.clearBoard();cmp();
+  api.setCell(0,0,WHITE);cmp();
+  ck('实子遍历：满盘、补位、换色和清盘重用均与全盘估值一致',bad===0,bad);
+  checked=0;bad=0;
   api.setBoard(empty());
   for(let i=0;i<4000;i++){
     (i&1?api.setCell:api.pushStone)(ri(N),ri(N),ri(3));

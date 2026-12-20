@@ -500,6 +500,8 @@ function evTouch(x,y){
     }
   }
 }
+/* 静态估值只遍历实子。撤子时用末项补洞，换色不改位置；空格的反向下标不读取。 */
+const occupied=new Uint8Array(WN),slot=new Uint8Array(WN);
 function setCell(x,y,p){
   const old=board[x][y];
   if(old!==p){
@@ -509,7 +511,15 @@ function setCell(x,y,p){
   }
   board[x][y]=p;
   const occupiedDelta=Number(p!==EMPTY)-Number(old!==EMPTY);
-  if(occupiedDelta){candTouch(x,y,occupiedDelta);boardStones+=occupiedDelta;}
+  if(occupiedDelta){
+    candTouch(x,y,occupiedDelta);
+    const k=x*N+y;
+    if(occupiedDelta>0){slot[k]=boardStones;occupied[boardStones++]=k;}
+    else{
+      const last=occupied[--boardStones];
+      occupied[slot[k]]=last;slot[last]=slot[k];
+    }
+  }
 }
 /* 只维护 WC 的临时落子/撤子：给「落了临时子还要在别处查表」的试落路径用
    （blackLegality / isFreeThreeDir / fourMoves）。比 pushStone 省掉候选计数与 Zobrist
@@ -541,7 +551,9 @@ function syncCand(){
   for(let x=0;x<N;x++)for(let y=0;y<N;y++){
     const v=board[x][y];
     if(v===EMPTY)continue;
-    boardStones++;candTouch(x,y,1);wcTouch(x,y,v,1);
+    const k=x*N+y;
+    slot[k]=boardStones;occupied[boardStones++]=k;
+    candTouch(x,y,1);wcTouch(x,y,v,1);
   }
   hashFromBoard();
 }
@@ -993,18 +1005,19 @@ function evalBoard(p){
   for(let x=0;x<N;x++)for(let y=0;y<N;y++)if(board[x][y]===p)s+=stoneScore(x,y,p);
   return s;
 }
-/* 一次全盘扫描同时得出双方形态分：静默搜索每个结点都要两边各算一遍，合并省一半。
-   逐子分读 EVS 缓存，只重算被 setCell 标脏的子（见 evTouch）；evalBoard 保持逐子重算，作对照基准。 */
+/* 缓存黑正白负的逐子分，命中时无需再读棋盘。evalBoard 保持全盘扫描作对照。 */
 function evalDiff(p){
-  let sb=0,sw=0;
-  for(let x=0;x<N;x++)for(let y=0;y<N;y++){
-    const v=board[x][y];
-    if(v===EMPTY)continue;
-    const i=x*N+y;
-    if(EVD[i]){EVS[i]=stoneScore(x,y,v);EVD[i]=0;}
-    if(v===BLACK)sb+=EVS[i];else sw+=EVS[i];
+  let diff=0;
+  for(let j=0;j<boardStones;j++){
+    const i=occupied[j];
+    if(EVD[i]){
+      const c=CELL[i],x=c[0],y=c[1],v=board[x][y];
+      EVS[i]=v===BLACK?stoneScore(x,y,BLACK):-stoneScore(x,y,WHITE);
+      EVD[i]=0;
+    }
+    diff+=EVS[i];
   }
-  return p===BLACK?sb-sw:sw-sb;
+  return p===BLACK?diff:0-diff;
 }
 /* p 一步取胜的点（白棋：五连及以上） */
 function fivePoint(p){
