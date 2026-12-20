@@ -719,17 +719,14 @@ function isFreeThreeDir(x,y,dx,dy,depth){
   const lr=lrInfo(x,y,dx,dy,BLACK);
   const L=lr[0],R=lr[1];        /* LR 是复用数组：循环内的嵌套调用会改写它 */
   if(L+R>=3)return false;      /* 已有至少四连，延伸后不可能恰为直四 */
+  /* 被堵的一端即使不补也无法形成直四。以延伸点为中心查连段，
+     runInfo 和 ptsToExactlyFiveThrough 都把中心算作黑子，无需写盘。 */
+  const lx=x-dx*(L+1),ly=y-dy*(L+1),rx=x+dx*(R+1),ry=y+dy*(R+1);
+  if(!inB(lx,ly)||board[lx][ly]!==EMPTY||!inB(rx,ry)||board[rx][ry]!==EMPTY)return false;
   for(let s=0;s<2;s++){
-    const o=s?-(L+1):(R+1);
-    if(o<-4||o>4)continue;
-    const nx=x+dx*o,ny=y+dy*o;
-    if(!inB(nx,ny)||board[nx][ny]!==EMPTY)continue;
-    /* 形态检查只读棋盘。只有直四才需要递归，此时再同步延伸子的 WC。 */
-    board[nx][ny]=BLACK;
-    const run=runInfo(x,y,dx,dy,BLACK);
-    const straight=run[0]===4&&run[1]===2&&ptsToExactlyFiveThrough(x,y,dx,dy)===2;
-    board[nx][ny]=EMPTY;
-    if(!straight)continue;
+    const nx=s?lx:rx,ny=s?ly:ry;
+    const run=runInfo(nx,ny,dx,dy,BLACK);
+    if(run[0]!==4||run[1]!==2||ptsToExactlyFiveThrough(nx,ny,dx,dy)!==2)continue;
     wcTemp(nx,ny,BLACK);
     const legal=blackExtensionLegal(nx,ny,depth);
     wcUntemp(nx,ny,BLACK);
