@@ -677,7 +677,7 @@ function winCellsAt(x,y,p){
    设正向连子长 R、负向连子长 L（lrInfo），则正侧只有 o=R+1 可能成立
    （o≤R 落在连子上非空；o≥R+2 的中途 o=R+1 格为空），负侧同理只有 o=-(L+1)。
    故只需检查至多 2 个候选点，结果与原枚举逐位相同（还需 |o|≤4 与在盘内）。 */
-function ptsToFiveThrough(x,y,dx,dy,p){
+function ptsToFiveThrough(x,y,dx,dy,p,points){
   let cnt=0;
   const lr=lrInfo(x,y,dx,dy,p);
   const L=lr[0],R=lr[1];
@@ -692,7 +692,10 @@ function ptsToFiveThrough(x,y,dx,dy,p){
     if(!inB(nx,ny)||board[nx][ny]!==EMPTY)continue;
     let n=base;
     while(n<=5&&inB(nx+=sx,ny+=sy)&&board[nx][ny]===p)n++;
-    if(p===BLACK?n===5:n>=5)cnt++;
+    if(p===BLACK?n===5:n>=5){
+      cnt++;
+      if(points&&points.length<2)points.push({x:x+sx*gap,y:y+sy*gap});
+    }
   }
   return cnt;
 }
@@ -910,12 +913,22 @@ function hasBlackMove(){
   }
   return false;
 }
+/* 静默递归只走两类着法：双方无胜点时冲四，或己方无胜点时堵住唯一威胁。
+   落子不能给对手新增胜点，己方新胜点的胜线必过本子。各方向的补点互异，
+   两个就已判负，无需排序。入口（含 guardSafe）没有此前提，仍扫全盘。 */
+function qChildWins(x,y,p){
+  const opp=[],k=(p===BLACK?0:WN)+x*N+y;
+  for(let i=0;i<4&&opp.length<2;i++){
+    if(WC[i][k]>=3)ptsToFiveThrough(x,y,DIRS[i][0],DIRS[i][1],p,opp);
+  }
+  return {mine:[],opp};
+}
 function qNode(p,alpha,beta,qd,knownWins){
   qNodes++;
   /* 静默子树也受同一时限约束；不能等到第 1024 个结点才首次检查。 */
   if(searchAborted||Date.now()>searchDeadline)searchAborted=true;
   if(searchAborted)return evalDiff(p);
-  /* negamax 在同一盘面已扫描过时直接复用；递归子结点仍独立扫描。 */
+  /* negamax 在同一盘面已扫描过时直接复用；递归子结点只查末手。 */
   if(boardStones===N*N)return 0; /* 无胜线的满盘是和棋，不是静态优势 */
   const w=knownWins||winPointsBoth(p);
   if(w.mine.length)return qMate(qd);                 /* 轮到我走且有胜点 */
@@ -928,7 +941,7 @@ function qNode(p,alpha,beta,qd,knownWins){
     if(p===BLACK){const t=blackLegality(b.x,b.y);if(t!=='ok'&&t!=='win')return -qMate(qd);}
     if(qd<=0)return evalDiff(p);     /* 有合法挡点才允许在静态延伸上限返回估值 */
     pushStone(b.x,b.y,p);                            /* 走 pushStone：本子树的 candidates() 必须看得见这手棋 */
-    const v=-qNode(3-p,-beta,-alpha,qd-1);
+    const v=-qNode(3-p,-beta,-alpha,qd-1,qChildWins(b.x,b.y,p));
     pushStone(b.x,b.y,EMPTY);
     return v;
   }
@@ -941,7 +954,7 @@ function qNode(p,alpha,beta,qd,knownWins){
   const fours=fourMoves(p,4);
   for(const f of fours){
     pushStone(f.x,f.y,p);
-    const v=-qNode(3-p,-beta,-Math.max(alpha,best),qd-1);
+    const v=-qNode(3-p,-beta,-Math.max(alpha,best),qd-1,qChildWins(f.x,f.y,p));
     pushStone(f.x,f.y,EMPTY);
     if(searchAborted)return stand;
     if(v>best)best=v;

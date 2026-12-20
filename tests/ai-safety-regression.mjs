@@ -115,6 +115,28 @@ test('depth-zero negamax reuses its win scan in qNode',()=>{
   assert.equal(r.scans,1);
   assert.ok(Number.isFinite(r.score));
 });
+test('quiet children agree with full scans after fours and forced blocks',()=>{
+  const r=run(`
+  searchDeadline=Infinity;
+  const original=qNode,seen=new Set();
+  qNode=(p,a,b,d,w)=>{
+    if(w){
+      const full=winPointsBoth(p);
+      seen.add(full.opp.length);
+      if(full.mine.length||w.mine.length||w.opp.length!==full.opp.length||
+         (w.opp.length===1&&(w.opp[0].x!==full.opp[0].x||w.opp[0].y!==full.opp[0].y)))
+        throw new Error(JSON.stringify({p,w,full}));
+    }
+    return original(p,a,b,d,w);
+  };
+  for(const p of [BLACK,WHITE])for(const [dx,dy] of DIRS){
+    clearBoard();
+    for(const t of [-1,0,1])pushStone(7+t*dx,7+t*dy,p);
+    qNode(p,-Infinity,Infinity,6);
+  }
+  return [...seen].sort();`);
+  assert.deepEqual(r,[0,1,2]);
+});
 const rootSetup=`
 mode='ai-hard';AI_CFG[mode]={d:[2],t:1200,w:2};
 const A={x:7,y:7},B={x:7,y:8},H={x:6,y:7};
