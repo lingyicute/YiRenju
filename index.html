@@ -1570,8 +1570,8 @@ function syncExternalSettings(s){
 }
 window.addEventListener('storage',e=>{
   if(e.key!=='yirenju.settings'||!e.newValue)return;
-  let s=null;try{s=JSON.parse(e.newValue);}catch(err){}
-  syncExternalSettings(s);
+  /* 事件排队期间本页或别页可能又改过设置，以当前存储值为准。 */
+  syncExternalSettings(LS.get('settings',null));
 });
 /* 从往返缓存（bfcache）恢复时页面冻结期间收不到 storage 事件，计时基准也停在离开前：
    重置 timerLast 避免把离开页面的时间算入用时，并重新同步设置与棋盘尺寸。 */

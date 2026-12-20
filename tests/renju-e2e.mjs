@@ -722,6 +722,16 @@ await page.evaluate(()=>{history.length=0;localStorage.clear();});
   ok('别的标签页改了主题/配色/音效：本页同步套用，回写不覆盖',r.live&&r.kept,JSON.stringify(r));
 }
 
+/* 别页写入的通知还在排队时，本页已经选了新配色。 */
+ok('晚到的设置事件不会撤销新配色或让下次写入回滚',await page.evaluate(()=>{
+  applyAccent('blue');
+  const stale=localStorage.getItem('yirenju.settings');
+  applyAccent('teal');
+  window.dispatchEvent(new StorageEvent('storage',{key:'yirenju.settings',newValue:stale}));
+  setMode(mode);
+  return document.documentElement.dataset.accent==='teal'&&LS.get('settings').accent==='teal';
+}));
+
 /* 24. 已终局对局在 pagehide 时不得清空另一标签页保存的进行中存档 */
 ok('已终局对局在 pagehide 时不覆盖别页进行中的存档',await page.evaluate(()=>{
   setMode('pvp');newGame(true);
