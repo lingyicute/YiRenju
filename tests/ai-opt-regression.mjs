@@ -77,7 +77,7 @@ function nWinPointsOne(p){
   for(const c of candidates(1)){
     if(board[c[0]][c[1]]!==EMPTY)continue;
     board[c[0]][c[1]]=p;
-    const hit=p===BLACK?blackWinAt(c[0],c[1]):isWinRun(c[0],c[1],p);
+    const hit=winCellsAt(c[0],c[1],p);
     board[c[0]][c[1]]=EMPTY;
     if(hit){out.push({x:c[0],y:c[1]});if(out.length>=2)break;}
   }
@@ -90,12 +90,10 @@ function nWinPointsBoth(p){
     const x=c[0],y=c[1];
     if(board[x][y]!==EMPTY)continue;
     if(mine.length<2){
-      if(p===BLACK){board[x][y]=BLACK;if(blackWinAt(x,y))mine.push({x:x,y:y});board[x][y]=EMPTY;}
-      else{board[x][y]=WHITE;if(isWinRun(x,y,WHITE))mine.push({x:x,y:y});board[x][y]=EMPTY;}
+      board[x][y]=p;if(winCellsAt(x,y,p))mine.push({x,y});board[x][y]=EMPTY;
     }
     if(opp.length<2){
-      if(op===BLACK){board[x][y]=BLACK;if(blackWinAt(x,y))opp.push({x:x,y:y});board[x][y]=EMPTY;}
-      else{board[x][y]=WHITE;if(isWinRun(x,y,WHITE))opp.push({x:x,y:y});board[x][y]=EMPTY;}
+      board[x][y]=op;if(winCellsAt(x,y,op))opp.push({x,y});board[x][y]=EMPTY;
     }
     if(mine.length>=2&&opp.length>=2)break;
   }
@@ -144,7 +142,7 @@ function nThreeMovesVCT(p,cap){
 }
 return {N,EMPTY,BLACK,WHITE,DIRS,
   setBoard:(b)=>{board=b;syncCand();},getBoard:()=>board,syncCand,clearBoard,setCell,pushStone,zobristInit,hashFromBoard,
-  candidates,winCount,winPointsOne,winPointsBoth,winPointsAll,fourMoves,threeMovesVCT,ptsToFiveThrough,
+  candidates,winCount,fivePoint,winPointsOne,winPointsBoth,winPointsAll,fourMoves,threeMovesVCT,ptsToFiveThrough,
   isFreeThreeDir,openThreeDir,linkedTo,runInfo,evalDiff,evalBoard,evalPoint,orderedMoves,isLegalMoveAt,
   n:{nWinCount,nPtsToFive,nIsFreeThreeDir,nOpenThreeDir,nWinPointsOne,nWinPointsBoth,nFourMoves,nThreeMovesVCT}};`)();
 const {N,EMPTY,BLACK,WHITE,DIRS}=api;
@@ -238,6 +236,7 @@ for(let g=0;g<14;g++){
   for(const p of [BLACK,WHITE]){
     const g1=api.winPointsOne(p)||[],w1=api.n.nWinPointsOne(p)||[];
     ck(`#${g} winPointsOne(${p}) 与朴素扫描一致`,key(g1)===key(w1),key(g1)+' vs '+key(w1));
+    ck(`#${g} fivePoint(${p}) 与首个胜点一致`,JSON.stringify(api.fivePoint(p))===JSON.stringify(w1[0]||null));
     const g2=api.winPointsBoth(p),w2=api.n.nWinPointsBoth(p);
     ck(`#${g} winPointsBoth(${p}).mine 一致`,key(g2.mine)===key(w2.mine),key(g2.mine)+' vs '+key(w2.mine));
     ck(`#${g} winPointsBoth(${p}).opp 一致`,key(g2.opp)===key(w2.opp),key(g2.opp)+' vs '+key(w2.opp));

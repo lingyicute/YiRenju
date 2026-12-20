@@ -427,8 +427,8 @@ const inB=(x,y)=>x>=0&&x<N&&y>=0&&y<N;
    CAND1/CAND2 记录每点周围（切比雪夫距离 1、2）的棋子数，候选点生成因此退化为一次
    225 格扫描，不必在每个搜索结点上重建 Set（原版每手要重建上万次）。
    搜索结点的落子/撤子必须走 pushStone()，同步候选计数与 Zobrist 哈希；
-   只为算分而临时写格的函数（evalPoint / blackLegality / winPointsBoth /
-   fourMoves）不改计数表——它们都不会在写格期间调用 candidates()。 */
+   只为算分而临时写格的函数（evalPoint / blackLegality / fourMoves）不改计数表——
+   它们都不会在写格期间调用 candidates()。 */
 const CAND1=new Int16Array(N*N),CAND2=new Int16Array(N*N);
 /* 邻域只由位置决定。内圈排在外圈前，搜索落撤子时直接按下标更新。 */
 const NEAR1=new Uint8Array(N*N),NEAR2=[];
@@ -456,8 +456,7 @@ function candTouch(x,y,d){
    不变量（重要）：读表时 WC 必须与盘面一致。凡是「落一颗临时子后还要在别的点查表」
    的地方（blackLegality / isFreeThreeDir / threeMovesVCT 的试落），一律走 wcTemp/wcUntemp
    （只同步 WC，必须成对）；只有「内部查表点恒为本格（winCount 不计中心格）」的纯估价/
-   形态枚举（evalPoint / winPointsBoth / winPointsOne / fivePoint /
-   blackWinPoint）才用裸写格，连 WC 也不必更新。 */
+   形态枚举（如 evalPoint）才用裸写格，连 WC 也不必更新。 */
 const WN=N*N;
 const WC=[new Int16Array(2*WN),new Int16Array(2*WN),new Int16Array(2*WN),new Int16Array(2*WN)];
 function wcTouch(x,y,c,d){       /* d=+1 落子 / -1 撤子；c 为该子颜色 */
@@ -558,7 +557,7 @@ function syncCand(){
   hashFromBoard();
 }
 
-/* 经过 (x,y) 沿 (dx,dy) 的连子数与两端开放数（要求 board[x][y]===p）。
+/* 经过 (x,y) 沿 (dx,dy) 的连子数与两端开放数（中心视为 p，不读取本格）。
    返回复用的定长数组 RUN：这是全引擎最热的一段（evalPoint/isWinRun/禁手判定都走它），
    原实现每次返回新 [c,o]，一次 3 秒搜索要产生上千万个短命数组喂给 GC。
    调用方全部当场消费 r[0]/r[1]，无人跨调用持有该数组；勿让新调用方存下引用。 */
@@ -831,9 +830,6 @@ function legalCandidatePoints(p,points){
   return legal;
 }
 /* ============ 战术搜索组件：取胜点集 / 冲四着法 / VCF静默扩展 ============ */
-/* 与现有 blackMoveType / isWinRun 保持同一胜负语义：有恰五即胜，
-   即使另一方向同时长连；只有长连、没有恰五时不算胜。这里只用于 AI 取胜点扫描。 */
-function blackWinAt(x,y){return isWinRun(x,y,BLACK);}
 /* 一次候选扫描同时求出双方的一手取胜点：qNode 每个结点都要问两边，
    分开扫等于把整轮形态计算做两遍。调用方只需区分 0 / 1 / ≥2，故各集计到 2 个即停。 */
 function winPointsBoth(p){
@@ -841,7 +837,7 @@ function winPointsBoth(p){
   const w0=WC[0],w1=WC[1],w2=WC[2],w3=WC[3];
   for(let i=0;i<WN;i++){
     if(CAND1[i]<=0)continue;
-    /* 成五下界筛排除不可能的点；每侧凑够两个胜点后停止该侧试落，
+    /* 成五下界筛排除不可能的点；每侧凑够两个胜点后停止该侧检查，
        即使另一侧还没凑够，也不重复统计已有双杀的一侧。各侧只保留行序前两点。 */
     const ip=offP+i,io=offO+i;
     const canP=mine.length<2&&(w0[ip]>=4||w1[ip]>=4||w2[ip]>=4||w3[ip]>=4);
@@ -849,16 +845,9 @@ function winPointsBoth(p){
     if(!canP&&!canO)continue;
     const c=CELL[i],x=c[0],y=c[1];
     if(board[x][y]!==EMPTY)continue;
-    if(canP){
-      board[x][y]=p;
-      if(p===BLACK?blackWinAt(x,y):isWinRun(x,y,WHITE))mine.push({x,y});
-      board[x][y]=EMPTY;
-    }
-    if(canO){
-      board[x][y]=op;
-      if(op===BLACK?blackWinAt(x,y):isWinRun(x,y,WHITE))opp.push({x,y});
-      board[x][y]=EMPTY;
-    }
+    /* runInfo 把中心视为己子，扫描胜点无需试落和还原。 */
+    if(canP&&isWinRun(x,y,p))mine.push({x,y});
+    if(canO&&isWinRun(x,y,op))opp.push({x,y});
     if(mine.length>=2&&opp.length>=2)break;
   }
   return {mine,opp};
@@ -867,18 +856,15 @@ function winPointsBoth(p){
    单侧扫描版：与 winPointsBoth(p).mine 逐点一致（同为行序最先的至多两个），但只问一侧时
    不必替对面也算一遍——需要双方胜点的搜索结点统一走 winPointsBoth。 */
 /* 根节点传入防守方时，只统计能合法挡住的点；搜索内部仍须看到全部威胁（至多两个）。 */
-function winPointsOne(p,defender){
-  const out=[],off=p===BLACK?0:WN,w0=WC[0],w1=WC[1],w2=WC[2],w3=WC[3];
+function winPointsOne(p,defender,limit=2){
+  const out=[];
   for(let i=0;i<WN;i++){
     if(CAND1[i]<=0)continue;
-    const wi=off+i;
-    if(w0[wi]<4&&w1[wi]<4&&w2[wi]<4&&w3[wi]<4)continue;      /* 成五下界筛，见 winPointsBoth */
     const c=CELL[i],x=c[0],y=c[1];
-    if(board[x][y]!==EMPTY)continue;
-    board[x][y]=p;
-    const hit=p===BLACK?blackWinAt(x,y):isWinRun(x,y,p);
-    board[x][y]=EMPTY;
-    if(hit&&(!defender||isLegalMoveAt(defender,x,y))){out.push({x,y});if(out.length>=2)break;}
+    if(!canFive(x,y,p)||board[x][y]!==EMPTY||!isWinRun(x,y,p))continue;
+    if(defender&&!isLegalMoveAt(defender,x,y))continue;
+    out.push({x,y});
+    if(out.length>=limit)break;
   }
   return out;
 }
@@ -1020,28 +1006,8 @@ function evalDiff(p){
   return p===BLACK?diff:0-diff;
 }
 /* p 一步取胜的点（白棋：五连及以上） */
-function fivePoint(p){
-  const cands=candidates(1);
-  for(const c of cands){
-    if(board[c[0]][c[1]]!==EMPTY)continue;
-    if(!canFive(c[0],c[1],p))continue;      /* 成五下界筛，见 winPointsBoth */
-    board[c[0]][c[1]]=p;const f=isWinRun(c[0],c[1],p);board[c[0]][c[1]]=EMPTY;
-    if(f)return {x:c[0],y:c[1]};
-  }
-  return null;
-}
-/* 黑棋合法的一步取胜点：至少一个方向恰五；与规则内核的五连优先语义一致。 */
-function blackWinPoint(){
-  for(const c of candidates(1)){
-    if(board[c[0]][c[1]]!==EMPTY)continue;
-    if(!canFive(c[0],c[1],BLACK))continue;  /* 成五下界筛，见 winPointsBoth */
-    board[c[0]][c[1]]=BLACK;
-    const f=blackWinAt(c[0],c[1]);
-    board[c[0]][c[1]]=EMPTY;
-    if(f)return {x:c[0],y:c[1]};
-  }
-  return null;
-}
+function fivePoint(p){return winPointsOne(p,null,1)[0]||null;}
+function blackWinPoint(){return fivePoint(BLACK);}
 /* 候选点按 进攻+防守 打分排序，取前 cap 个；黑方需剔除禁手点 */
 function orderedMoves(p,cap){
   cap=Math.max(1,cap|0);
