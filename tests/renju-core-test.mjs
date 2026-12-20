@@ -156,6 +156,14 @@ const keyOf=list=>list.map(c=>c[0]*16+c[1]).sort((a,b)=>a-b).join(',');
   eq('candidates(2) 增量/旧实现一致',keyOf(api.candidates(2)),keyOf(legacyCandidates(2)));
   blank();
   eq('空盘候选为天元',JSON.stringify(api.candidates(2)),JSON.stringify([[7,7]]));
+  let bad=0;
+  for(let x=0;x<N;x++)for(let y=0;y<N;y++){
+    for(const p of [BLACK,EMPTY]){
+      api.setCell(x,y,p);
+      for(const r of [1,2])if(keyOf(api.candidates(r))!==keyOf(legacyCandidates(r)))bad++;
+    }
+  }
+  eq('全盘逐点落撤的两圈候选与旧实现一致',bad,0);
 }
 /* (p) evalDiff 与双向 evalBoard 差值一致 */
 blank();put([[7,7],[8,8],[6,7],[5,9],[9,4]],BLACK);put([[8,7],[7,8],[10,10],[4,4]],WHITE);

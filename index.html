@@ -430,12 +430,22 @@ const inB=(x,y)=>x>=0&&x<N&&y>=0&&y<N;
    只为算分而临时写格的函数（evalPoint / blackLegality / winPointsBoth /
    fourMoves）不改计数表——它们都不会在写格期间调用 candidates()。 */
 const CAND1=new Int16Array(N*N),CAND2=new Int16Array(N*N);
-const OFF1=[],OFF2=[];
-for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++)if(dx||dy)OFF1.push(dx,dy);
-for(let dx=-2;dx<=2;dx++)for(let dy=-2;dy<=2;dy++)if(dx||dy)OFF2.push(dx,dy);
+/* 邻域只由位置决定。内圈排在外圈前，搜索落撤子时直接按下标更新。 */
+const NEAR1=new Uint8Array(N*N),NEAR2=[];
+for(let x=0;x<N;x++)for(let y=0;y<N;y++){
+  const cells=[];
+  for(let r=1;r<=2;r++){
+    for(let dx=-r;dx<=r;dx++)for(let dy=-r;dy<=r;dy++){
+      if(Math.max(Math.abs(dx),Math.abs(dy))===r&&inB(x+dx,y+dy))cells.push((x+dx)*N+y+dy);
+    }
+    if(r===1)NEAR1[x*N+y]=cells.length;
+  }
+  NEAR2.push(cells);
+}
 function candTouch(x,y,d){
-  for(let i=0;i<OFF1.length;i+=2){const nx=x+OFF1[i],ny=y+OFF1[i+1];if(inB(nx,ny))CAND1[nx*N+ny]+=d;}
-  for(let i=0;i<OFF2.length;i+=2){const nx=x+OFF2[i],ny=y+OFF2[i+1];if(inB(nx,ny))CAND2[nx*N+ny]+=d;}
+  const k=x*N+y,near=NEAR2[k];
+  for(let i=0;i<NEAR1[k];i++)CAND1[near[i]]+=d;
+  for(let i=0;i<near.length;i++)CAND2[near[i]]+=d;
 }
 /* ===== 方向势能表 WC[dir][color][idx] =====
    WC 记录「从该点沿某方向 ±4 内的同色子数」——正是 winCount() 的定义。
