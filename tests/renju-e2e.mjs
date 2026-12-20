@@ -627,6 +627,33 @@ ok('pagehide 时存档进行中的对局',await page.evaluate(()=>{
 }));
 await page.evaluate(()=>{history.length=0;localStorage.clear();});
 
+/* 旧存档能读，空间不足以写回更大的新格式；缩短为 null 仍会成功。 */
+{
+  const tab=await browser.newPage();
+  await tab.addInitScript(()=>{
+    const key='yirenju.session';
+    const raw=JSON.stringify({mode:'pvp',moves:[{x:7,y:7}],elapsed:42});
+    localStorage.setItem(key,raw);
+    const write=Storage.prototype.setItem;
+    window.restoreWrites=()=>{Storage.prototype.setItem=write;};
+    Storage.prototype.setItem=function(k,v){
+      if(k===key&&v.length>raw.length)throw new DOMException('full','QuotaExceededError');
+      return write.call(this,k,v);
+    };
+  });
+  await tab.goto('http://localhost:8600/'+pageName);
+  ok('续局写回空间不足时仍保留原棋谱',await tab.evaluate(()=>
+    history.length===1&&board[7][7]===BLACK&&LS.get('session')?.elapsed===42
+  ));
+  ok('释放空间后隐藏页面可补存续下的棋局',await tab.evaluate(()=>{
+    placeAt(8,8,turn);
+    restoreWrites();
+    window.dispatchEvent(new Event('pagehide'));
+    return LS.get('session')?.moves.length===2;
+  }));
+  await tab.close();
+}
+
 /* 22. 系统开启「减少动态效果」时 canvas 不播落子缩放（CSS 动画早已按此关闭） */
 const animQueued=()=>page.evaluate(()=>{
   setMode('pvp');newGame(true);placeAt(7,7,turn);
