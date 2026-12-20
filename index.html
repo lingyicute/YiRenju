@@ -2441,6 +2441,7 @@ canvas.addEventListener('contextmenu',e=>e.preventDefault());
 
 /* ================= 键盘 ================= */
 document.addEventListener('keydown',e=>{
+  if(e.isComposing||e.keyCode===229)return; /* 输入法选词，含组合开始和结束时的按键 */
   /* 按钮原生回车激活会随 keydown 连发，既可能连续悔棋，也可能确认刚打开的弹窗。 */
   if(e.key==='Enter'&&e.repeat&&(dialogOpenFlag||document.activeElement?.closest('button'))){
     e.preventDefault();return;

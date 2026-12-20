@@ -815,6 +815,20 @@ await page.waitForFunction(()=>canvas.style.width==='300px');
 await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
 ok('首次绘制 300px 棋盘不会裁掉下半盘',await page.evaluate(()=>canvas.width===300&&canvas.height===300));
 
+/* 34. 输入法选词时的按键不应操作对局，部分浏览器只给出 229。 */
+ok('输入法组合键不悔棋、重开、移动光标或落子',await page.evaluate(()=>{
+  setMode('pvp');newGame(true);placeAt(7,7,BLACK);canvas.focus();
+  cursor={x:8,y:7};kbdCursor=true;
+  for(const key of ['z','r','d','Enter',' ']){
+    const e=new KeyboardEvent('keydown',{key,isComposing:true,bubbles:true,cancelable:true});
+    if(!canvas.dispatchEvent(e)||history.length!==1||board[7][7]!==BLACK||cursor.x!==8)return false;
+  }
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'r',keyCode:229,bubbles:true}));
+  return history.length===1;
+}));
+await page.keyboard.press('r');
+ok('输入法组合结束后重开快捷键仍有效',(await histLen())===0);
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail?1:0);
