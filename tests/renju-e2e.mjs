@@ -700,6 +700,24 @@ await page.evaluate(()=>{history.length=0;localStorage.clear();});
     window.dispatchEvent(new Event('pagehide'));
     return LS.get('session')===null;
   }));
+  /* A 等待 AI 回应时，B 已重开或另下一局。A 的自动回手只应更新本页。 */
+  for(const replace of [false,true]){
+    await tabA.evaluate(()=>{
+      setMode('ai-easy');applySide('B');newGame(true);
+      placeAt(7,7,BLACK);
+    });
+    const saved=await tabB.evaluate(replace=>{
+      newGame(true);
+      if(replace)placeAt(2,3,BLACK);
+      return localStorage.getItem('yirenju.session');
+    },replace);
+    await tabA.evaluate(()=>maybeAI()); /* 固定顺序，不依赖 AI 思考用时 */
+    await tabA.waitForFunction(()=>history.length===2&&!aiThinking);
+    ok(replace?'AI 回手不覆盖别页新局':'AI 回手不复活别页清除的棋局',await tabA.evaluate(saved=>{
+      window.dispatchEvent(new Event('pagehide'));
+      return localStorage.getItem('yirenju.session')===saved;
+    },saved));
+  }
   await ctx.close();
   ok('别的标签页改了主题/配色/音效：本页同步套用，回写不覆盖',r.live&&r.kept,JSON.stringify(r));
 }
