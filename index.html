@@ -481,23 +481,21 @@ function wcTouch(x,y,c,d){       /* d=+1 落子 / -1 撤子；c 为该子颜色 
 const EVS=new Int32Array(WN),EVD=new Uint8Array(WN).fill(1);
 /* 空格缓存两色试落分，已有棋子缓存自身分。占用变化总会标脏本格，故共用 EVD。 */
 const POINT_B=new Int32Array(WN),POINT_W=new Int32Array(WN);
-function evTouch(x,y){
-  EVD[x*N+y]=1;
-  for(let i=0;i<4;i++){
-    const dx=DIRS[i][0],dy=DIRS[i][1];
-    for(let s=-1;s<=1;s+=2){
-      let nx=x+dx*s,ny=y+dy*s;
-      if(!inB(nx,ny))continue;
-      const q=board[nx][ny];
-      let run=q!==EMPTY;          /* 紧贴本格的同色连段：超出 4 格的子仍会经 runInfo 读到本格 */
-      for(let k=1;inB(nx,ny);k++,nx+=dx*s,ny+=dy*s){
-        /* 连段另一端的首个空点试落时也能读到本格，须先决定是否继续，再更新 run。 */
-        if(k>4&&!run)break;
-        if(run&&board[nx][ny]!==q)run=false;
-        EVD[nx*N+ny]=1;
-      }
-    }
+/* 分离形只看 ±4。连段读到第五格时，中心加中间四子已成五，
+   只需区分恰五与长连，六连及以上的 dirScore 不再受长度和开口影响。
+   预存每个落点可能影响的评分下标，落撤子时不再逐射线探盘。 */
+const EV_NEAR=[];
+for(let x=0;x<N;x++)for(let y=0;y<N;y++){
+  const ids=[x*N+y];
+  for(const [dx,dy] of DIRS)for(let t=-5;t<=5;t++){
+    const a=x+t*dx,b=y+t*dy;
+    if(t&&inB(a,b))ids.push(a*N+b);
   }
+  EV_NEAR.push(Uint8Array.from(ids));
+}
+function evTouch(x,y){
+  const ids=EV_NEAR[x*N+y];
+  for(let i=0;i<ids.length;i++)EVD[ids[i]]=1;
 }
 /* 静态估值只遍历实子。撤子时用末项补洞，换色不改位置；空格的反向下标不读取。 */
 const occupied=new Uint8Array(WN),slot=new Uint8Array(WN);
