@@ -145,7 +145,7 @@ function nThreeMovesVCT(p,cap){
 return {N,EMPTY,BLACK,WHITE,DIRS,
   setBoard:(b)=>{board=b;syncCand();},getBoard:()=>board,syncCand,setCell,pushStone,zobristInit,hashFromBoard,
   candidates,winCount,winPointsOne,winPointsBoth,winPointsAll,fourMoves,threeMovesVCT,ptsToFiveThrough,
-  isFreeThreeDir,openThreeDir,linkedTo,runInfo,evalDiff,evalBoard,
+  isFreeThreeDir,openThreeDir,linkedTo,runInfo,evalDiff,evalBoard,evalPoint,orderedMoves,isLegalMoveAt,
   n:{nWinCount,nPtsToFive,nIsFreeThreeDir,nOpenThreeDir,nWinPointsOne,nWinPointsBoth,nFourMoves,nThreeMovesVCT}};`)();
 const {N,EMPTY,BLACK,WHITE,DIRS}=api;
 let pass=0,fail=0;
@@ -304,6 +304,29 @@ for(let g=0;g<14;g++){
     for(let i=0;i<200;i++){api.setCell(ri(N),ri(N),ri(3));cmp();}
   }
   ck(`evalDiff 缓存：直写盘面经 syncCand 后与逐子重算一致(${checked}次)`,bad===0,bad);
+}
+/* 7) 交替读取实子分和空点评分，全量重算攻防分作对照。 */
+{
+  api.setBoard(Array.from({length:N},()=>new Array(N).fill(EMPTY)));
+  let bad=0;
+  const check=()=>{
+    api.evalDiff(BLACK);
+    for(const p of [BLACK,WHITE]){
+      const want=api.candidates(2).filter(([x,y])=>api.isLegalMoveAt(p,x,y))
+        .map(([x,y])=>({x,y,s:api.evalPoint(x,y,p)+api.evalPoint(x,y,3-p)*0.85}))
+        .sort((a,b)=>b.s-a.s||a.x-b.x||a.y-b.y);
+      if(JSON.stringify(api.orderedMoves(p,N*N))!==JSON.stringify(want))bad++;
+    }
+  };
+  /* (2,7) 试落恰五；五格外 (7,7) 加黑子后变长连，撤子后恢复。 */
+  for(let x=3;x<=6;x++)api.setCell(x,7,BLACK);
+  check();api.pushStone(7,7,BLACK);check();api.pushStone(7,7,EMPTY);check();
+  for(let i=0;i<300;i++){
+    api.setCell(Math.floor(rnd()*N),Math.floor(rnd()*N),Math.floor(rnd()*3));
+    check();
+  }
+  api.getBoard()[7][7]=WHITE;api.syncCand();check();
+  ck('候选缓存：两色攻防分和排序与逐点重算一致',bad===0,bad);
 }
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail?1:0);
