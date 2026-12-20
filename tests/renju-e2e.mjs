@@ -566,7 +566,12 @@ await page.evaluate(()=>{history.length=0;localStorage.clear();});
 /* 20. 黑方全盘只剩禁手点：按与 AI 相同的规则判负终局（旧版人执黑/双人对局在此卡死） */
 ok('黑方无合法落点时判负终局，弹窗与播报说明原因',await page.evaluate(async()=>{
   setMode('pvp');newGame(true);
-  const real=blackLegality;
+  const real=blackLegality,save=LS.set;
+  let lastSaved=0;
+  LS.set=(k,v)=>{
+    if(k==='session'&&v)lastSaved=v.moves.length;
+    return save(k,v);
+  };
   blackLegality=()=>'33';                  /* 模拟每个空点都是禁手 */
   /* 无五连铺盘：按 (x+2y)%4 分两色，横竖斜任何方向的连子都不超过两颗 */
   const B=[],W=[];
@@ -576,13 +581,16 @@ ok('黑方无合法落点时判负终局，弹窗与播报说明原因',await pa
       placeAt(B[i][0],B[i][1],BLACK);
       if(!over)placeAt(W[i][0],W[i][1],WHITE);
     }
-  }finally{blackLegality=real;}
+  }finally{blackLegality=real;LS.set=save;}
   await new Promise(r=>setTimeout(r,900));
   const ended=over&&winner===WHITE&&!winCells&&turn===BLACK&&history.length<N*N&&!timerRunning;
+  const last=history[history.length-1],status=document.getElementById('a11yStatus').textContent;
   const told=document.getElementById('dialog').textContent.includes('黑棋已无可落子之处')
-    &&document.getElementById('a11yStatus').textContent.includes('黑棋已无可落子之处，白棋获胜');
+    &&status.includes(`白棋 ${coordLabel(last.x,last.y)}，黑棋已无可落子之处，白棋获胜`)
+    &&!status.includes(`第 ${history.length} 手，轮到黑棋`);
+  const cleared=lastSaved===history.length-1&&LS.get('session')===null;
   closeDialog();newGame(true);
-  return ended&&told;
+  return ended&&told&&cleared;
 }));
 await page.evaluate(()=>{history.length=0;localStorage.clear();});
 

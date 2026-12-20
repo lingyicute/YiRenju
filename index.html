@@ -2003,11 +2003,12 @@ function placeAt(x,y,p){
     onGameEnd(0);
   }else{
     turn=3-p;
+    /* 无合法着点已是终局，不再保存或播报一个不存在的黑棋回合。 */
+    if(blackStuck())return noLegalMove(BLACK,`${sideName(p)} ${coordLabel(x,y)}，`);
     triggerHaptic('move');
   }
   if(history.length&&!over)startTimer();
   updateHUD();saveSession();scheduleDraw();announceMove(x,y,p);
-  if(blackStuck())noLegalMove(BLACK);
 }
 function onGameEnd(p){
   aiThinking=false;const tok=++aiToken;
@@ -2081,11 +2082,11 @@ function initAiWorker(){
 }
 /* 轮到的一方全盘无合法着法（只可能是黑方：剩余空点全是禁手）：按连珠规则判负。
    旧版只处理 AI；人执黑或双人对局走到这一步时既不能落子也不会终局，对局卡死。 */
-function noLegalMove(loser){
+function noLegalMove(loser,prefix=''){
   over=true;winner=3-loser;winCells=null;stopTimer();
   onGameEnd(winner);
   updateHUD();saveSession();scheduleDraw();
-  announce(`${sideName(loser)}已无可落子之处，${sideName(winner)}获胜，共 ${history.length} 手。`);
+  announce(`${prefix}${sideName(loser)}已无可落子之处，${sideName(winner)}获胜，共 ${history.length} 手。`);
 }
 function noLegalAI(){noLegalMove(aiP);}
 function thinkOnMain(tok){                       /* 主线程同步搜索（无 Worker 或 Worker 失效时） */
@@ -2566,11 +2567,13 @@ function init(){
       aiToken++;aiThinking=false;
       elapsed=Math.max(0,ses.elapsed|0);timerFrac=0;
       $('timer').textContent=fmt(elapsed);
-      if(history.length)startTimer();
-      updateHUD();saveSession();scheduleDraw();
-      /* 回放不经过 placeAt，必须显式播报，否则读屏用户仍以为面对空盘 */
-      announce(`已恢复对局，共 ${history.length} 手，轮到${sideName(turn)}。`);
       if(blackStuck())noLegalMove(BLACK);
+      else{
+        startTimer();
+        updateHUD();saveSession();scheduleDraw();
+        /* 回放不经过 placeAt，必须显式播报，否则读屏用户仍以为面对空盘 */
+        announce(`已恢复对局，共 ${history.length} 手，轮到${sideName(turn)}。`);
+      }
     }catch(err){
       setMode(origMode);applySide(origSide);
       LS.set('session',null);
