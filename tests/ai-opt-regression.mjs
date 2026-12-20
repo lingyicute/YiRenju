@@ -324,7 +324,9 @@ for(let g=0;g<14;g++){
       const want=api.candidates(2).filter(([x,y])=>api.isLegalMoveAt(p,x,y))
         .map(([x,y])=>({x,y,s:api.evalPoint(x,y,p)+api.evalPoint(x,y,3-p)*0.85}))
         .sort((a,b)=>b.s-a.s||a.x-b.x||a.y-b.y);
-      if(JSON.stringify(api.orderedMoves(p,N*N))!==JSON.stringify(want))bad++;
+      for(const cap of [1,8,10,12,N*N]){
+        if(JSON.stringify(api.orderedMoves(p,cap))!==JSON.stringify(want.slice(0,cap)))bad++;
+      }
     }
   };
   /* (2,7) 试落恰五；五格外 (7,7) 加黑子后变长连，撤子后恢复。 */

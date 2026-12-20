@@ -1005,27 +1005,42 @@ function evalDiff(p){
 /* p 一步取胜的点（白棋：五连及以上） */
 function fivePoint(p){return winPointsOne(p,null,1)[0]||null;}
 function blackWinPoint(){return fivePoint(BLACK);}
-/* 候选点按 进攻+防守 打分排序，取前 cap 个；黑方需剔除禁手点 */
+/* 搜索通常只取前 10～12 手。用格号建大顶堆，同分时格号小的优先。
+   只给入选的着法分配对象；返回前已取完，子搜索可复用这两张表。 */
+const moveHeap=new Uint8Array(WN),moveScore=new Float64Array(WN);
+function higherMove(a,b){return moveScore[a]>moveScore[b]||(moveScore[a]===moveScore[b]&&a<b);}
+function siftMove(i,n){
+  const k=moveHeap[i];
+  for(let child=2*i+1;child<n;child=2*i+1){
+    if(child+1<n&&higherMove(moveHeap[child+1],moveHeap[child]))child++;
+    if(!higherMove(moveHeap[child],k))break;
+    moveHeap[i]=moveHeap[child];i=child;
+  }
+  moveHeap[i]=k;
+}
 function orderedMoves(p,cap){
   cap=Math.max(1,cap|0);
-  const cands=candidates(2),op=3-p,arr=[];
+  const op=3-p,legal=[];
   const atk=p===BLACK?POINT_B:POINT_W,def=p===BLACK?POINT_W:POINT_B;
-  for(const c of cands){
+  let n=0;
+  for(const c of candidates(2)){
     const x=c[0],y=c[1],i=x*N+y;
     if(EVD[i]){
       POINT_B[i]=evalPoint(x,y,BLACK);POINT_W[i]=evalPoint(x,y,WHITE);
       EVD[i]=0;
     }
-    arr.push({x,y,s:atk[i]+def[i]*0.85});
+    moveScore[i]=atk[i]+def[i]*0.85;
+    moveHeap[n++]=i;
   }
-  arr.sort((a,b)=>b.s-a.s||((a.x*16+a.y)-(b.x*16+b.y))); /* 同分按点位定序，保证可复现 */
-  if(p!==BLACK)return arr.slice(0,cap);
-  const legal=[];
-  for(const m of arr){
-    if(isLegalMoveAt(p,m.x,m.y))legal.push(m);
-    if(legal.length>=cap)break;
+  for(let i=(n>>1)-1;i>=0;i--)siftMove(i,n);
+  while(n){
+    const k=moveHeap[0],x=CELL[k][0],y=CELL[k][1];
+    if(p!==BLACK||isLegalMoveAt(p,x,y))legal.push({x,y,s:moveScore[k]});
+    if(legal.length===cap)break;
+    moveHeap[0]=moveHeap[--n];
+    siftMove(0,n);
   }
-  if(legal.length)return legal;
+  if(legal.length||p!==BLACK)return legal;
   /* 局部候选全被禁手过滤时扩到全盘扫描；绝不退回未验证的禁手着法 */
   const all=[];
   for(let x=0;x<N;x++)for(let y=0;y<N;y++){
