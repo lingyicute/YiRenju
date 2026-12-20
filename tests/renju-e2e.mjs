@@ -510,6 +510,22 @@ ok('计时按墙钟推算且存档用时为真实值',await page.evaluate(async(
   Date.now=real;
   return shown==='01:30'&&saved>=90&&saved<93;
 }));
+/* 固定墙钟，刷新前后的两段时间应能凑满一秒。 */
+{
+  const tab=await browser.newPage();
+  await tab.addInitScript(()=>{Date.now=()=>10000;});
+  await tab.goto('http://localhost:8600/'+pageName);
+  await tab.evaluate(()=>{
+    setMode('pvp');newGame(true);placeAt(7,7,turn);
+    Date.now=()=>10600;saveSession();
+  });
+  await tab.reload();
+  ok('刷新续局保留不足一秒的用时',await tab.evaluate(()=>{
+    Date.now=()=>10400;saveSession();
+    return history.length===1&&elapsed===1&&timerFrac===0;
+  }));
+  await tab.close();
+}
 ok('悔至空盘后用时归零，新落子不继承旧计时',await page.evaluate(()=>{
   setMode('pvp');newGame(true);placeAt(7,7,turn);
   timerLast-=91000;           /* 模拟停在第一手 91 秒后悔棋，无需真的等待 */

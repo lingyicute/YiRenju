@@ -1885,7 +1885,7 @@ function saveSessionOnHide(){
 function saveSession(){
   syncElapsed();            /* 存档里的用时要是此刻的真实值，而不是上一次 tick 的值 */
   if(!history.length||over){LS.set('session',null);return;}
-  lastSessionRaw=LS.set('session',{mode,moves:history.map(m=>({x:m.x,y:m.y})),elapsed,over,side:humanP===BLACK?'B':'W'});
+  lastSessionRaw=LS.set('session',{mode,moves:history.map(m=>({x:m.x,y:m.y})),elapsed,timerFrac,over,side:humanP===BLACK?'B':'W'});
 }
 
 /* ================= 音效与触感 ================= */
@@ -2565,7 +2565,8 @@ function init(){
       }
       turn=history.length%2===0?BLACK:WHITE;
       aiToken++;aiThinking=false;
-      elapsed=Math.max(0,ses.elapsed|0);timerFrac=0;
+      elapsed=Math.max(0,ses.elapsed|0);
+      timerFrac=Number.isInteger(ses.timerFrac)&&ses.timerFrac>=0&&ses.timerFrac<1000?ses.timerFrac:0;
       $('timer').textContent=fmt(elapsed);
       if(blackStuck())noLegalMove(BLACK);
       else{
