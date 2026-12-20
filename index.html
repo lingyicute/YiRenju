@@ -913,10 +913,10 @@ function hasBlackMove(){
   }
   return false;
 }
-/* 静默递归只走两类着法：双方无胜点时冲四，或己方无胜点时堵住唯一威胁。
+/* 搜索内部递归只走两类着法：双方无胜点时落子，或己方无胜点时堵住唯一威胁。
    落子不能给对手新增胜点，己方新胜点的胜线必过本子。各方向的补点互异，
    两个就已判负，无需排序。入口（含 guardSafe）没有此前提，仍扫全盘。 */
-function qChildWins(x,y,p){
+function childWins(x,y,p){
   const opp=[],k=(p===BLACK?0:WN)+x*N+y;
   for(let i=0;i<4&&opp.length<2;i++){
     if(WC[i][k]>=3)ptsToFiveThrough(x,y,DIRS[i][0],DIRS[i][1],p,opp);
@@ -941,7 +941,7 @@ function qNode(p,alpha,beta,qd,knownWins){
     if(p===BLACK){const t=blackLegality(b.x,b.y);if(t!=='ok'&&t!=='win')return -qMate(qd);}
     if(qd<=0)return evalDiff(p);     /* 有合法挡点才允许在静态延伸上限返回估值 */
     pushStone(b.x,b.y,p);                            /* 走 pushStone：本子树的 candidates() 必须看得见这手棋 */
-    const v=-qNode(3-p,-beta,-alpha,qd-1,qChildWins(b.x,b.y,p));
+    const v=-qNode(3-p,-beta,-alpha,qd-1,childWins(b.x,b.y,p));
     pushStone(b.x,b.y,EMPTY);
     return v;
   }
@@ -954,7 +954,7 @@ function qNode(p,alpha,beta,qd,knownWins){
   const fours=fourMoves(p,4);
   for(const f of fours){
     pushStone(f.x,f.y,p);
-    const v=-qNode(3-p,-beta,-Math.max(alpha,best),qd-1,qChildWins(f.x,f.y,p));
+    const v=-qNode(3-p,-beta,-Math.max(alpha,best),qd-1,childWins(f.x,f.y,p));
     pushStone(f.x,f.y,EMPTY);
     if(searchAborted)return stand;
     if(v>best)best=v;
@@ -1253,15 +1253,12 @@ const AI_CFG={
   'ai-hard':{d:[2,4,6,8],t:1200,w:12},
   'ai-expert':{d:[2,4,6,8,10],t:3000,w:16}
 };
-function negamax(depth,alpha,beta,p,lastX,lastY){
+function negamax(depth,alpha,beta,p,lastX,lastY,knownWins){
   if(lastX>=0&&isWinRun(lastX,lastY,3-p))return -9000000-depth*1000;
   if(boardStones===N*N)return 0;
   if(searchAborted||Date.now()>searchDeadline){searchAborted=true;return evalDiff(p);}
-  /* 速胜检出：当前方有一步取胜点直接返回。
-     一次 winPointsBoth 同时得到双方杀点（winPointsBoth.mine 与 fivePoint/blackWinPoint
-     的判据、扫描顺序逐点一致），下面的强制应着又正好要看对手那半。
-     原实现分两次扫（己方五连点 + winPointsAll(对手)），同一轮射程计算做了两遍。 */
-  const wpb=winPointsBoth(p);
+  /* 根着可能没能挡住对方的胜点，只有内部递归才传入 childWins。 */
+  const wpb=knownWins||winPointsBoth(p);
   if(wpb.mine.length)return 9000000+depth*1000;
   /* 置换表探测 */
   const a0=alpha,k1=zh1^(p===WHITE?ZS1:0),k2=zh2^(p===WHITE?ZS1:0);
@@ -1307,14 +1304,15 @@ function negamax(depth,alpha,beta,p,lastX,lastY){
   for(const m of moves){
     pushStone(m.x,m.y,p);
     searchPly++;
+    const nextWins=childWins(m.x,m.y,p);
     let v;
     /* PVS：主变首着全窗定标尺；其余着法先零窗试探，证明可能更好才全窗复核，剪枝只多不少 */
     if(pv){
-      v=-negamax(depth-1,-beta,-alpha,3-p,m.x,m.y);
+      v=-negamax(depth-1,-beta,-alpha,3-p,m.x,m.y,nextWins);
       pv=false;
     }else{
-      v=-negamax(depth-1,-alpha-1,-alpha,3-p,m.x,m.y);
-      if(!searchAborted&&v>alpha&&v<beta)v=-negamax(depth-1,-beta,-alpha,3-p,m.x,m.y);
+      v=-negamax(depth-1,-alpha-1,-alpha,3-p,m.x,m.y,nextWins);
+      if(!searchAborted&&v>alpha&&v<beta)v=-negamax(depth-1,-beta,-alpha,3-p,m.x,m.y,nextWins);
     }
     searchPly--;
     pushStone(m.x,m.y,EMPTY);

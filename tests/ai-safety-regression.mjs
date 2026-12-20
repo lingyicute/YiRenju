@@ -137,6 +137,24 @@ test('quiet children agree with full scans after fours and forced blocks',()=>{
   return [...seen].sort();`);
   assert.deepEqual(r,[0,1,2]);
 });
+test('negamax child scans preserve full-scan scores and leave root threats visible',()=>{
+  const r=run(`
+  searchDeadline=Infinity;zobristInit();
+  for(const [x,y,p] of [[7,7,1],[7,8,2],[8,8,1],[6,6,2],[6,7,1],[9,7,2]])pushStone(x,y,p);
+  const search=()=>{
+    ttDraft++;KILL.fill(-1);
+    return [BLACK,WHITE].map(p=>negamax(3,-Infinity,Infinity,p,-1,-1));
+  };
+  const fast=search();
+  childWins=(x,y,p)=>winPointsBoth(3-p);
+  const full=search();
+  clearBoard();
+  for(let x=3;x<=6;x++)pushStone(x,5,WHITE);
+  pushStone(0,0,BLACK);
+  return {fast,full,win:negamax(2,-Infinity,Infinity,WHITE,0,0)};`);
+  assert.deepEqual(r.fast,r.full);
+  assert.equal(r.win,9002000);
+});
 const rootSetup=`
 mode='ai-hard';AI_CFG[mode]={d:[2],t:1200,w:2};
 const A={x:7,y:7},B={x:7,y:8},H={x:6,y:7};
