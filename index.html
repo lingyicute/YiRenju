@@ -2138,20 +2138,19 @@ function undo(){
 
 /* ================= 对话框系统 ================= */
 const scrim=$('scrim'),dialog=$('dialog');
-let dialogOpenFlag=false,dlgFocusTid=0;
+let dialogOpenFlag=false;
 function openDialog(html){
   if(menu.classList.contains('open'))setMenuOpen(false);
   dialog.innerHTML=html;
   scrim.hidden=false;dialogOpenFlag=true;
   dialog.scrollTop=0;   /* 弹窗容器是复用的：不归零会沿用上一个弹窗滚到的位置，小屏上新弹窗的标题被卷出视野 */
-  clearTimeout(dlgFocusTid);
   /* 选择器列表按文档顺序取首个匹配：'.swatch.sel,button' 恒为弹窗里的第一个按钮（首个色块），当前色块须单独优先查 */
   const b=dialog.querySelector('.btn-pill.primary')||dialog.querySelector('.swatch.sel')||dialog.querySelector('button');
   /* preventScroll：主按钮在弹窗底部，小屏上内容超出一屏时，聚焦自带的滚动会把弹窗直接卷到末尾，标题与开头被藏起来 */
-  if(b)dlgFocusTid=setTimeout(()=>b.focus({preventScroll:true}),30);
+  /* 同步移入焦点，避免延迟回调把用户刚选的「取消」切回「清除」。 */
+  if(b)b.focus({preventScroll:true});
 }
 function closeDialog(){
-  clearTimeout(dlgFocusTid);dlgFocusTid=0;
   const restoreFocus=dialog.contains(document.activeElement);
   scrim.hidden=true;dialogOpenFlag=false;
   $('btnPalette').classList.remove('active');

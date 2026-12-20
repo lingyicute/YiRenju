@@ -880,6 +880,19 @@ ok('输入法组合键不悔棋、重开、移动光标或落子',await page.eva
 await page.keyboard.press('r');
 ok('输入法组合结束后重开快捷键仍有效',(await histLen())===0);
 
+/* 35. 弹窗打开后立即接管焦点，用户移到取消后不能跳回清除。 */
+ok('确认框立即聚焦且不抢回用户已移动的焦点',await page.evaluate(async()=>{
+  $('btnRestart').focus();
+  showClearConfirm();
+  const inside=dialog.contains(document.activeElement);
+  const cancel=dialog.querySelector('[data-cmd="ok"]');
+  cancel.focus();
+  await new Promise(r=>setTimeout(r,60));
+  const stayed=document.activeElement===cancel;
+  closeDialog();
+  return inside&&stayed&&document.activeElement===canvas;
+}));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 await browser.close();
 process.exit(fail?1:0);
