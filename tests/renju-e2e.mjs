@@ -545,6 +545,24 @@ ok('终局停表后用时不再增长',await page.evaluate(async()=>{
 }));
 await page.evaluate(()=>{closeDialog();newGame(true);});
 
+ok('同一次后台停留多次补存合计最多计五分钟，回到前台正常计时',await page.evaluate(()=>{
+  const real=Date.now;
+  let now=10000,hidden=false;
+  Date.now=()=>now;
+  Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+  const change=v=>{hidden=v;document.dispatchEvent(new Event('visibilitychange'));};
+  try{
+    setMode('pvp');newGame(true);placeAt(7,7,turn);
+    now+=1500;change(true);
+    now+=240000;saveSession(true);
+    now+=240000;window.dispatchEvent(new Event('pagehide'));
+    const saved=LS.get('session');
+    now+=240000;change(false);
+    now+=1200;syncElapsed();
+    return saved.elapsed===301&&saved.timerFrac===500&&elapsed===302&&timerFrac===700;
+  }finally{delete document.hidden;Date.now=real;newGame(true);}
+}));
+
 /* 18. 存储中的主题/配色无效时回落到合法值 */
 await page.evaluate(()=>{history.length=0;localStorage.setItem('yirenju.settings',JSON.stringify({theme:'foo',accent:'bar'}));});
 await page.reload();await page.waitForTimeout(250);

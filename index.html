@@ -1766,7 +1766,13 @@ window.addEventListener('orientationchange',()=>setTimeout(fitBoard,120));
 /* 离开页面前的存档挂在 pagehide 上：注册 beforeunload 的页面在 Firefox 里进不了往返缓存（bfcache），
    后退回来只能整页重载；pagehide 在关闭、刷新、跳转与进入 bfcache 时都会触发 */
 window.addEventListener('pagehide',saveSessionOnHide);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)saveSessionOnHide();});
+document.addEventListener('visibilitychange',()=>{
+  syncElapsed(); /* 按切换前的状态结算，前台时间不占后台额度。 */
+  if(document.hidden){
+    if(hiddenLeft===null)hiddenLeft=TIMER_GAP_CAP;
+    saveSessionOnHide();
+  }else hiddenLeft=null;
+});
 
 /* ================= 计时 ================= */
 function fmt(t){
@@ -1778,18 +1784,22 @@ function fmt(t){
    会少算大量时间。改为累加相邻两次同步之间的墙钟间隔，并做两处保护：
    时钟回拨（间隔为负）记 0，不会停表；单次间隔最多记 5 分钟，设备休眠或标签页长期后台不计入对局用时。
    后台 tick 约每分钟一次、每段都低于封顶，逐 tick 累加仍会把整段后台时长记满：
-   故页面隐藏期间不同步，回到前台后整段隐藏只算一次间隔。 */
+   故隐藏时跳过 tick，AI 回手、离页补存和返回前台共用同一次隐藏的额度。 */
 const TIMER_GAP_CAP=300000;
+let hiddenLeft=null;
 function syncElapsed(){
   if(!timerRunning)return;
   const now=Date.now();
-  timerFrac+=Math.min(Math.max(0,now-timerLast),TIMER_GAP_CAP);
+  const delta=Math.min(Math.max(0,now-timerLast),hiddenLeft??TIMER_GAP_CAP);
+  if(hiddenLeft!==null)hiddenLeft-=delta;
+  timerFrac+=delta;
   timerLast=now;
   if(timerFrac>=1000){const sec=Math.floor(timerFrac/1000);elapsed+=sec;timerFrac-=sec*1000;}
 }
 function startTimer(){
   if(timerRunning)return;
   timerRunning=true;
+  hiddenLeft=document.hidden?TIMER_GAP_CAP:null;
   timerLast=Date.now();
   timerId=setInterval(()=>{if(document.hidden)return;syncElapsed();$('timer').textContent=fmt(elapsed);},250);
 }
