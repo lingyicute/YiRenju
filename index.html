@@ -1649,6 +1649,7 @@ function refreshPalette(){
     acc,
     deep: ACC_DEEP[accName]
   };
+  spriteKey='';
   /* 浏览器界面色跟随页面实际背景（与 CSS 的 --bg 同式混色）：head 里的静态值只认系统深浅色与默认紫色，
      手动切换主题或配色后地址栏/状态栏会与页面脱节。两条 meta 写成同一值，media 命中哪条都正确。 */
   const bg=mixHex(dark?'#100d17':'#faf8fe',acc,dark?0.04:0.07);
@@ -1665,7 +1666,7 @@ function scheduleDraw(){
   drawQueued=true;
   requestAnimationFrame(()=>{drawQueued=false;drawBoard();});
 }
-function drawStone(cx,cy,r,p,alpha){
+function drawStone(cx,cy,r,p,alpha,ctx){
   ctx.save();
   ctx.globalAlpha=alpha;
   ctx.shadowColor='rgba(0,0,0,.32)';ctx.shadowBlur=r*0.32;ctx.shadowOffsetY=r*0.1;
@@ -1676,6 +1677,25 @@ function drawStone(cx,cy,r,p,alpha){
   ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.fill();
   ctx.restore();
   if(p===WHITE){ctx.save();ctx.globalAlpha=alpha;ctx.strokeStyle=pal.sWS;ctx.lineWidth=1;ctx.beginPath();ctx.arc(cx,cy,r-0.5,0,Math.PI*2);ctx.stroke();ctx.restore();}
+}
+/* 静止棋子的渐变与投影开销大：每种颜色只画一次，之后按整设备像素贴图。
+   尺寸、像素比或配色变化时重画。 */
+let spriteKey='',sprites=[];
+function stoneSprites(r,dpr){
+  const key=r+'|'+dpr;
+  if(key!==spriteKey){
+    spriteKey=key;
+    const half=Math.ceil(r*dpr+r*0.42)+2; /* 投影模糊与偏移按设备像素计，不随 dpr 缩放 */
+    sprites=[BLACK,WHITE].map(p=>{
+      const c=document.createElement('canvas');
+      c.width=c.height=half*2;
+      const g=c.getContext('2d');
+      g.setTransform(dpr,0,0,dpr,0,0);
+      drawStone(half/dpr,half/dpr,r,p,1,g);
+      return c;
+    });
+  }
+  return sprites;
 }
 function drawBoard(){
   if(!CW||!pal.board)return;
@@ -1721,7 +1741,7 @@ function drawBoard(){
   const now=performance.now();
   /* 悬浮 Ghost */
   const ghostOK=hover&&!over&&board[hover.x][hover.y]===EMPTY&&!aiThinking&&(mode==='pvp'||turn===humanP)&&!(turn===BLACK&&foulSet.has(hover.x*16+hover.y));
-  if(ghostOK)drawStone(m+hover.x*g,m+hover.y*g,rr,turn,0.42);
+  if(ghostOK)drawStone(m+hover.x*g,m+hover.y*g,rr,turn,0.42,ctx);
   /* 键盘光标 */
   if(kbdCursor&&!over){
     ctx.save();
@@ -1729,15 +1749,23 @@ function drawBoard(){
     ctx.beginPath();ctx.arc(m+cursor.x*g,m+cursor.y*g,rr*1.2,0,Math.PI*2);ctx.stroke();
     ctx.restore();
     if(!ghostOK&&board[cursor.x][cursor.y]===EMPTY&&!aiThinking&&(mode==='pvp'||turn===humanP)&&!(turn===BLACK&&foulSet.has(cursor.x*16+cursor.y)))
-      drawStone(m+cursor.x*g,m+cursor.y*g,rr,turn,0.42);
+      drawStone(m+cursor.x*g,m+cursor.y*g,rr,turn,0.42,ctx);
   }
   /* 棋子（最后一手带落子动画） */
   const last=history[history.length-1];
   const animT=last&&last.at!=null&&!(reducedMotionMQ&&reducedMotionMQ.matches)?Math.max(0,Math.min(1,(now-last.at)/150)):1;
+  const imgs=stoneSprites(rr,dpr);
+  ctx.save();
+  ctx.setTransform(1,0,0,1,0,0);
   for(const mv of history){
-    let scale=1;
-    if(mv===last&&animT<1){const t=animT;scale=1+0.5*(1-t)*(1-t);}
-    drawStone(m+mv.x*g,m+mv.y*g,rr*scale,mv.p,1);
+    if(mv===last&&animT<1)continue;
+    const img=imgs[mv.p-1],half=img.width/2;
+    ctx.drawImage(img,Math.round((m+mv.x*g)*dpr)-half,Math.round((m+mv.y*g)*dpr)-half);
+  }
+  ctx.restore();
+  if(last&&animT<1){
+    const scale=1+0.5*(1-animT)*(1-animT);
+    drawStone(m+last.x*g,m+last.y*g,rr*scale,last.p,1,ctx);
   }
   /* 最后一手标记：主题强调色（黑棋上用亮色阶、白棋上用深色阶保证对比） */
   if(last){
