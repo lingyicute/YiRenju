@@ -1904,8 +1904,8 @@ function saveSession(passive=false){
 /* ================= 音效与触感 ================= */
 /* 原生 Web Audio 落子音效：碰撞瞬态（7ms 带通噪声）+ 微弱实心共鸣（32ms 正弦），黑白不同音高 */
 let audioCtx=null;
-/* 无用户手势时（如刷新后 AI 执黑先手）AudioContext 处于 suspended：直接调度节点会积压到
-   下次点击齐鸣，未接住的 resume() Promise 也可能产生未处理拒绝；仅在短时内恢复成功时才播放。 */
+/* 无用户手势时（如刷新后 AI 执黑先手）AudioContext 处于 suspended，iOS 被来电等打断后则是
+   interrupted：直接调度节点会积压到下次点击齐鸣，未接住的 resume() Promise 也可能产生未处理拒绝；仅在短时内恢复成功时才播放。 */
 function withAudio(fn){
   if(!settings.sound)return;
   try{
@@ -1913,7 +1913,7 @@ function withAudio(fn){
     if(!AudioCtor)return;
     if(!audioCtx)audioCtx=new AudioCtor();
     if(audioCtx.state==='running'){fn(audioCtx);return;}
-    if(audioCtx.state==='suspended'){
+    if(audioCtx.state==='suspended'||audioCtx.state==='interrupted'){
       const t0=Date.now(),p=audioCtx.resume();
       if(p&&typeof p.then==='function'){
         p.then(()=>{if(settings.sound&&audioCtx&&audioCtx.state==='running'&&Date.now()-t0<200){try{fn(audioCtx);}catch(e){}}},()=>{});
