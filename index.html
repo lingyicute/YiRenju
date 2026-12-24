@@ -600,6 +600,13 @@ for(let m=0;m<32;m++){
   for(let i=0;i<5;i++)if(m&(1<<i)){k++;if(i<mn)mn=i;if(i>mx)mx=i;}
   if(k>=3&&mx-mn+1!==k)SPLIT_LUT[m]=k===4?SPLIT4:SPLIT3;
 }
+/* 两侧可用长度与 9 格己方掩码决定全部窗口，和值预先算好，估值时查一次表 */
+const SPLIT_SUM=new Int32Array(25<<9);
+for(let lo=-4;lo<=0;lo++)for(let hi=-4;hi<=0;hi++)for(let pm=0;pm<512;pm++){
+  let s=0;
+  for(let o=lo;o<=hi;o++)s+=SPLIT_LUT[(pm>>(o+4))&31];
+  SPLIT_SUM[(((lo+4)*5+hi+4)<<9)|pm]=s;
+}
 function splitScoreRaw(x,y,dx,dy,p){
   const op=3-p,cv=board[x][y];
   if(cv===op)return 0;
@@ -618,10 +625,7 @@ function splitScoreRaw(x,y,dx,dy,p){
     if(v===op){hi=t-5;break;}
     if(v===p)pm|=1<<(t+4);
   }
-  if(lo>hi)return 0;
-  let s=0;
-  for(let o=lo;o<=hi;o++)s+=SPLIT_LUT[(pm>>(o+4))&31];
-  return s;
+  return SPLIT_SUM[(((lo+4)*5+hi+4)<<9)|pm];
 }
 function splitScore(x,y,dx,dy,p){
   /* 下界筛（与 winCount 在禁手判定里的用法同构）：分离形至少要有 3 个己方子落在某个
